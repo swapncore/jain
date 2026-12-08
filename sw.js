@@ -2,7 +2,9 @@
  * Jaini Service Worker — lightweight caching for offline support and faster loads.
  *
  * Strategy:
- *   - App shell (HTML, CSS, JS, images) → cache-first with network update
+ *   - Page navigations (HTML) → network-first, cached copy only when offline,
+ *     so a deploy reaches users on their very first visit after it
+ *   - App shell (CSS, JS, images) → cache-first with network update
  *   - API calls (/v1/verdict) → network-first with cached fallback
  *   - Everything else → network only
  *
@@ -21,7 +23,11 @@
 // changed app.js/auth.js/verdict.js, new index.html markup and consent CSS. auth.js
 // now loads Firebase via dynamic import, so a stale v7 auth.js (static gstatic
 // import at first paint) MUST be purged — returning users have to move off v7.
-const CACHE_NAME = "jaini-v12";
+// v13: 2026-12 UX fixes (new src/manualhelp.js, lib/statuslabel.js; changed
+// verdict/app/consent/profile modules, index.html and style.css). HTML is now
+// network-first, and precache bypasses the HTTP cache ({cache: "reload"}) so a
+// new worker can never precache a stale copy from the browser's HTTP cache.
+const CACHE_NAME = "jaini-v13";
 const CACHE_API = "jaini-api-v2";
 const MAX_API_ENTRIES = 100;
 
@@ -63,8 +69,10 @@ const APP_SHELL = [
   "/src/account.js",
   "/src/submission.js",
   "/src/freescan.js",
+  "/src/manualhelp.js",
   "/lib/history.js",
   "/lib/share.js",
+  "/lib/statuslabel.js",
   "/logo-transparent.png",
   "/favicon-32.png",
 ];
@@ -72,7 +80,8 @@ const APP_SHELL = [
 // Install: pre-cache app shell
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.addAll(APP_SHELL.map((u) => new Request(u, { cache: "reload" }))))
   );
   self.skipWaiting();
 });
@@ -146,6 +155,28 @@ self.addEventListener("fetch", (event) => {
           return response;
         })
         .catch(async () => (await matchFreshApiResponse(event.request)) || Response.error())
+    );
+    return;
+  }
+
+  // Page navigations: network-first so a fresh deploy is seen immediately;
+  // fall back to the cached page (then the cached shell) only when offline.
+  const isNavigation = event.request.mode === "navigate"
+    || (event.request.method === "GET" && (event.request.headers.get("accept") || "").includes("text/html"));
+  if (isNavigation && url.origin === self.location.origin) {
+    event.respondWith(
+      fetch(event.request)
+        .then((response) => {
+          if (response.ok) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
+          }
+          return response;
+        })
+        .catch(async () =>
+          (await caches.match(event.request, { ignoreSearch: true }))
+          || (await caches.match("/index.html"))
+          || Response.error())
     );
     return;
   }
