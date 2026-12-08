@@ -91,7 +91,7 @@ function renderCards(placements, contextBarcode) {
   // Disclosure reinforces the trust wall: monetized alternatives never buy a verdict.
   if (_disclosure) {
     _disclosure.textContent =
-      "Affiliate links — we may earn a commission. This never affects the verdict.";
+      "Affiliate links: we may earn a commission. This never affects the verdict.";
     _disclosure.classList.remove("hidden");
   }
 
@@ -102,7 +102,7 @@ function renderCards(placements, contextBarcode) {
     card.href = safeUrl;
     card.target = "_blank";
     card.rel = "noopener noreferrer sponsored";
-    card.setAttribute("aria-label", `${p.product_name || "Sponsored product"} — ${p.cta_text || "Learn more"}`);
+    card.setAttribute("aria-label", `${p.product_name || "Sponsored product"}: ${p.cta_text || "Learn more"}`);
 
     card.innerHTML = `
       ${p.image_url ? `<img class="monetization-card-img" src="${escHtml(p.image_url)}" alt="" loading="lazy" onerror="this.style.display='none'" />` : ""}
