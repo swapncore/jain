@@ -57,16 +57,31 @@ export function buildReportBody({ barcode, profile, whatWrong, corrected, email 
   };
 }
 
+// Detail is optional for the reader; the backend needs a non-empty field.
+export const NO_DETAIL_TEXT = "Flagged as incorrect (no details given)";
+
+/**
+ * Turn a FastAPI / app error body into readable text. FastAPI validation
+ * errors put an ARRAY of {loc, msg} objects in `detail`, which used to render
+ * as "[object Object]".
+ */
+export function errorMessageFrom(data, status) {
+  const d = data?.detail;
+  if (typeof d === "string" && d.trim()) return d;
+  if (Array.isArray(d) && d.length) {
+    const msgs = d.map(x => (typeof x === "string" ? x : x?.msg)).filter(m => typeof m === "string" && m.trim());
+    if (msgs.length) return `Please check the form: ${msgs.join("; ")}.`;
+  }
+  if (typeof data?.message === "string" && data.message.trim()) return data.message;
+  return status === 429
+    ? "Too many reports. Please wait a moment and try again."
+    : "Failed to submit report. Please try again.";
+}
+
 async function handleSubmit() {
   if (_inFlight) return;
   const e = els();
-  const whatWrong = (e.whatWrong?.value || "").trim();
-
-  if (!whatWrong) {
-    showFormMsg(e.modal, "Please describe what seems wrong.", "error");
-    e.whatWrong?.focus();
-    return;
-  }
+  const whatWrong = (e.whatWrong?.value || "").trim() || NO_DETAIL_TEXT;
 
   const body = buildReportBody({
     barcode: e.barcode?.value || "",
@@ -100,10 +115,7 @@ async function handleSubmit() {
       return;
     }
 
-    const msg = data.detail || data.message
-      || (resp.status === 429 ? "Too many reports. Please wait a moment and try again."
-                              : "Failed to submit report. Please try again.");
-    showFormMsg(e.modal, msg, "error");
+    showFormMsg(e.modal, errorMessageFrom(data, resp.status), "error");
     reportClientEvent("feedback_failed", {
       barcode: body.barcode,
       error_code: String(resp.status),
@@ -119,17 +131,22 @@ async function handleSubmit() {
   }
 }
 
+/** Open the "Something wrong? Tell us" form for a barcode. */
+export function openReportModal(barcode) {
+  const modal = document.getElementById("reportModal");
+  if (!barcode || !modal) return;
+  resetReportModal();
+  const e = els();
+  if (e.barcode) e.barcode.value = barcode;
+  openModal(modal);
+  setTimeout(() => document.getElementById("reportWhatWrong")?.focus(), 80);
+}
+
 export function bindReportEvents(getCurrentBarcode) {
   const modal = document.getElementById("reportModal");
 
   document.getElementById("reportClassificationBtn")?.addEventListener("click", () => {
-    const bc = getCurrentBarcode();
-    if (!bc) return;
-    resetReportModal();
-    const e = els();
-    if (e.barcode) e.barcode.value = bc;
-    openModal(modal);
-    setTimeout(() => document.getElementById("reportWhatWrong")?.focus(), 80);
+    openReportModal(getCurrentBarcode());
   });
 
   const dismiss = () => { resetReportModal(); closeModal(modal); };

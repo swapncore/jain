@@ -8,6 +8,7 @@
 import { show, hide } from "./ui.js";
 import { fetchWithTimeout, getApiBase, getClientId, reportClientEvent, REQUEST_TIMEOUT_MS, ENDPOINTS } from "./api.js";
 import { getActiveProfile } from "./profile.js";
+import { openReportModal } from "./report.js";
 
 const FEEDBACK_KEY = "JAIN_FEEDBACK";
 
@@ -79,8 +80,8 @@ export function showCommunitySection(barcode, community, status = null) {
 
   // "Does this look right? / Looks right" asks the reader to confirm a
   // classification. UNKNOWN is the absence of one, so there is nothing to
-  // confirm and a vote would be meaningless data. The "Report incorrect
-  // classification" link stays — that one still makes sense, and the UNKNOWN
+  // confirm and a vote would be meaningless data. The "Something wrong? Tell
+  // us" link stays — that one still makes sense, and the UNKNOWN
   // panel's own "Add ingredients from the label" is the useful action here.
   const voted = feedbackLoadVoted();
   const voteKey = `${barcode}:${getActiveProfile()}`;
@@ -98,7 +99,7 @@ export function showCommunitySection(barcode, community, status = null) {
     if (voted[voteKey]) {
       feedbackThanks.textContent = voted[voteKey] === "correct"
         ? "Thanks for confirming."
-        : "Thanks for flagging \u2014 we'll review.";
+        : "Thanks for telling us. We'll review it.";
       show(feedbackThanks);
     }
   }
@@ -124,7 +125,7 @@ export async function submitFeedback(barcode, signal) {
   feedbackMarkVoted(barcode, signal);
   feedbackThanks.textContent = signal === "correct"
     ? "Thanks for confirming."
-    : "Thanks for flagging \u2014 we'll review.";
+    : "Thanks for telling us. We'll review it.";
   show(feedbackThanks);
 
   try {
@@ -153,7 +154,7 @@ export async function submitFeedback(barcode, signal) {
       }, 3000);
     }
   } catch {
-    feedbackThanks.textContent = "Network error \u2014 vote not saved.";
+    feedbackThanks.textContent = "Network error: your answer wasn't saved.";
     feedbackThanks.classList.add("feedback-thanks--error");
     setTimeout(() => {
       const voted = feedbackLoadVoted();
@@ -174,8 +175,12 @@ export function bindFeedbackEvents(getCurrentBarcode) {
     const barcode = getCurrentBarcode();
     if (barcode) submitFeedback(barcode, "correct");
   });
+  // "Something's wrong" records the quick signal AND opens the report form,
+  // where adding detail is optional. One action instead of two look-alikes.
   document.getElementById("feedbackIncorrectBtn")?.addEventListener("click", () => {
     const barcode = getCurrentBarcode();
-    if (barcode) submitFeedback(barcode, "incorrect");
+    if (!barcode) return;
+    submitFeedback(barcode, "incorrect");
+    openReportModal(barcode);
   });
 }

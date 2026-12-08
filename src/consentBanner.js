@@ -56,35 +56,34 @@ function buildModal() {
           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
         </svg>
       </div>
-      <h2 class="modal-title consent-title" id="consent-modal-title">Before you scan: your privacy</h2>
+      <h2 class="modal-title consent-title" id="consent-modal-title">Before you scan</h2>
       <div class="consent-body" id="consent-modal-body">
-        <p>Jaini judges a product against your chosen <strong>Jain dietary mode</strong>
-        (for example Everyday, Temple, or Paryushan). That choice reflects
-        <strong>religious dietary observance</strong>, which the GDPR treats as
-        <strong>special-category data (Article&nbsp;9)</strong>. We ask for your explicit
-        consent before we use it to check a product.</p>
-        <p>Choosing <strong>Essential only</strong> keeps everything on your device and lets
-        you scan, with no Google or Firebase sign-in scripts loading until you actually choose to
-        sign in. Choosing <strong>Accept</strong> also allows those optional sign-in scripts
-        so you can save favourites and history across devices.</p>
-        <p class="consent-links">
-          Read the full <a href="./privacy.html" class="consent-link">Privacy Policy</a>.
-          You can change or withdraw your choice any time from the
-          <strong>Privacy choices</strong> link in the footer.
-        </p>
+        <p>To check a product, Jaini sends its <strong>barcode</strong> and the
+        <strong>Jain mode</strong> you picked (for example Everyday or Paryushan)
+        to our server. Your Jain mode says something about your religious
+        practice, so we ask you first.</p>
+        <ul class="consent-choices">
+          <li><strong>Allow scanning:</strong> you can scan and check products. Nothing else is turned on.</li>
+          <li><strong>Allow scanning + sign-in:</strong> you can also sign in (with Google or email) to keep saved products and history on all your devices.</li>
+          <li><strong>Not now:</strong> nothing is checked, so scanning stays off. You can change your mind later.</li>
+        </ul>
+        <p class="consent-why"><strong>Why we ask:</strong> data protection law (GDPR Article&nbsp;9)
+        treats religious practice as sensitive, so it needs your clear "yes".
+        Sign-in uses Google's Firebase service. Read the
+        <a href="./privacy.html" class="consent-link">Privacy Policy</a>. You can change this
+        any time with <strong>Privacy choices</strong> at the bottom of the page.</p>
       </div>
       <div class="consent-actions">
-        <button type="button" class="btn btn-primary consent-btn" data-consent="accept">
-          Accept
+        <button type="button" class="btn btn-primary consent-btn" data-consent="essential">
+          Allow scanning
         </button>
-        <button type="button" class="btn btn-ghost consent-btn" data-consent="essential">
-          Essential only
+        <button type="button" class="btn btn-ghost consent-btn" data-consent="accept">
+          Allow scanning + sign-in
         </button>
         <button type="button" class="btn btn-ghost consent-btn consent-btn--decline" data-consent="decline">
-          Decline
+          Not now
         </button>
       </div>
-      <p class="consent-foot">No pre-ticked boxes. Nothing is shared with anyone until you choose.</p>
     </div>
   `;
 
@@ -146,6 +145,9 @@ function onKeydown(e) {
 /** Show the consent prompt (creating it if needed). */
 export function openConsentPrompt() {
   if (!_modal) _modal = buildModal();
+  // Already showing (e.g. a shared link arrived while the first-visit prompt
+  // is open): don't steal focus or re-register handlers.
+  if (!_modal.classList.contains("hidden")) return;
   _lastFocus = document.activeElement;
   _modal.classList.remove("hidden");
   document.body.classList.add("modal-open");

@@ -18,7 +18,7 @@ vi.stubGlobal("window", {
   crypto: { randomUUID: () => "test-uuid-1234" },
 });
 
-import { buildReportBody } from "../src/report.js";
+import { buildReportBody, errorMessageFrom, NO_DETAIL_TEXT } from "../src/report.js";
 import { WEB_ENDPOINTS } from "../src/config.js";
 
 describe("WEB_ENDPOINTS", () => {
@@ -67,5 +67,24 @@ describe("buildReportBody", () => {
     expect(typeof body.barcode).toBe("string");
     expect(typeof body.corrected_ingredients).toBe("string");
     expect(typeof body.reporter_email).toBe("string");
+  });
+});
+
+
+describe("errorMessageFrom", () => {
+  it("renders FastAPI validation arrays as text, never [object Object]", () => {
+    const msg = errorMessageFrom({ detail: [{ loc: ["body", "reporter_email"], msg: "value is not a valid email address" }] }, 422);
+    expect(msg).not.toMatch(/object Object/);
+    expect(msg).toMatch(/not a valid email/);
+  });
+  it("passes a string detail through", () => {
+    expect(errorMessageFrom({ detail: "Nope" }, 400)).toBe("Nope");
+  });
+  it("falls back by status", () => {
+    expect(errorMessageFrom({}, 429)).toMatch(/Too many/);
+    expect(errorMessageFrom(null, 500)).toMatch(/Failed to submit/);
+  });
+  it("has a non-empty default for an optional detail field", () => {
+    expect(NO_DETAIL_TEXT.length).toBeGreaterThan(0);
   });
 });
