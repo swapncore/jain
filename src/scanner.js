@@ -197,7 +197,11 @@ function createOnDecodedText(appState, fetchVerdictFn, renderErrorFn) {
 
 // ── Native BarcodeDetector scanning ─────────────────────────────────────────
 
-async function startNativeScanning(stream, onDecodedText) {
+// How long a BarcodeDetector (native or polyfill) may run with zero reads
+// before we fall back to the ZXing canvas loop.
+const NATIVE_WATCHDOG_MS = 6000;
+
+async function startNativeScanning(stream, onDecodedText, onFallback = null) {
   const isAndroid = /Android/i.test(navigator.userAgent);
   if (isAndroid) return false;
 
@@ -218,6 +222,8 @@ async function startNativeScanning(stream, onDecodedText) {
   await video.play();
 
   let running = true;
+  let attempts = 0;        // every detect() call, successful OR failed
+  let detectedAny = false; // did this session ever see a barcode?
   scanState._nativeScanStop = () => { running = false; };
 
   const SCAN_INTERVAL_MS = 60;
@@ -225,13 +231,27 @@ async function startNativeScanning(stream, onDecodedText) {
     if (!running) return;
     try {
       const barcodes = await detector.detect(video);
+      if (barcodes?.length) detectedAny = true;
       for (const bc of barcodes) {
         onDecodedText(bc.rawValue, bc.format);
       }
-    } catch { /* frame not ready */ }
+    } catch { /* frame not ready, or the WASM decoder failed to load */ }
+    attempts++;
     if (running) setTimeout(tick, SCAN_INTERVAL_MS);
   };
   setTimeout(tick, SCAN_INTERVAL_MS);
+
+  // Desktop watchdog: a detector (native or WASM polyfill) that has run for
+  // ~6s without a single read may be silently broken (e.g. its WASM was
+  // blocked). Hand the SAME stream to the ZXing canvas loop, which needs no
+  // WASM. Harmless if the user simply wasn't pointing at a barcode yet.
+  if (typeof onFallback === "function") {
+    setTimeout(() => {
+      if (!running || detectedAny || attempts === 0) return;
+      running = false;
+      onFallback(stream, video);
+    }, NATIVE_WATCHDOG_MS);
+  }
   return true;
 }
 
@@ -434,7 +454,13 @@ export async function startScanning(appState, fetchVerdictFn, renderErrorFn, sho
               const detector = new DetectorImpl({ formats });
               scanState._nativeDetector = detector;
               let running = true;
+              // Counts EVERY detect() call, including ones that threw. It used
+              // to increment only on success, so a polyfill whose WASM never
+              // loaded (every call throws) kept the count at 0 and the
+              // watchdog below never fell back: the camera ran forever and
+              // never decoded anything.
               let lastDecodeAttempts = 0;
+              let detectedAny = false;
               let nativeWatchdogFired = false;
               scanState._nativeScanStop = () => {
                 running = false;
@@ -445,9 +471,10 @@ export async function startScanning(appState, fetchVerdictFn, renderErrorFn, sho
                 if (!running) return;
                 try {
                   const barcodes = await detector.detect(video);
-                  lastDecodeAttempts++;
+                  if (barcodes?.length) detectedAny = true;
                   for (const bc of barcodes) onDecodedText(bc.rawValue, bc.format);
-                } catch { /* frame not ready */ }
+                } catch { /* frame not ready, or WASM failed to load */ }
+                lastDecodeAttempts++;
                 if (running) setTimeout(tick, 60);
               };
               setTimeout(tick, 300);
@@ -458,16 +485,19 @@ export async function startScanning(appState, fetchVerdictFn, renderErrorFn, sho
               // but silently fails" case on certain iOS versions.
               setTimeout(() => {
                 if (!running || nativeWatchdogFired) return;
-                if (appState.lastBarcode) return; // already decoded something
+                // Only THIS camera session counts. appState.lastBarcode
+                // survives from earlier scans, so it used to block the
+                // fallback for everyone who had scanned once before.
+                if (detectedAny) return;
                 if (lastDecodeAttempts === 0) return; // never even attempted
                 nativeWatchdogFired = true;
-                console.warn("BarcodeDetector polyfill produced no decodes in 6s — falling back to ZXing");
+                console.warn("BarcodeDetector polyfill produced no decodes in 6s, falling back to ZXing");
                 running = false;
                 _startZxingCanvasLoop({
                   stream, video, onDecodedText, scanStatus,
                   isWKWebViewIOS: false, isMobile: true,
                 });
-              }, 6000);
+              }, NATIVE_WATCHDOG_MS);
 
               await setupTorch();
               scanStatus.textContent = "Scanner is live. Point the barcode within the guide.";
@@ -490,7 +520,10 @@ export async function startScanning(appState, fetchVerdictFn, renderErrorFn, sho
     // ── Desktop: native BarcodeDetector then ZXing fallback ─────────────────
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: videoConstraints });
-      const ok = await startNativeScanning(stream, onDecodedText);
+      const ok = await startNativeScanning(stream, onDecodedText, (s, v) => {
+        console.warn("BarcodeDetector produced no reads in 6s, falling back to ZXing");
+        _startZxingCanvasLoop({ stream: s, video: v, onDecodedText, scanStatus, isWKWebViewIOS: false });
+      });
       if (ok) {
         await setupTorch();
         scanStatus.textContent = "Scanner is live. Point the barcode within the guide.";
