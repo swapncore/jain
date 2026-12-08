@@ -29,7 +29,9 @@
 // new worker can never precache a stale copy from the browser's HTTP cache.
 // v14: answer-first result card (new src/verdictcopy.js; changed verdict,
 // confidence, manualhelp modules, app.js, index.html markup and style.css).
-const CACHE_NAME = "jaini-v14";
+// v15: one report path at a time (community.js), API messages for barcode
+// typos (verdict.js) and submission conflicts (missing.js).
+const CACHE_NAME = "jaini-v15";
 const CACHE_API = "jaini-api-v2";
 const MAX_API_ENTRIES = 100;
 

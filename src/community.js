@@ -70,6 +70,18 @@ export function renderCommunityBadge(community) {
 
 // ── Show / hide community section ───────────────────────────────────────────
 
+// One way to report a mistake at a time: while "Does this look right?" is
+// showing, its "Something's wrong" button opens the report form, so the
+// separate "Something wrong? Tell us" link only appears once that prompt is
+// gone (after a vote, or on UNKNOWN where there is nothing to vote on).
+function syncReportLink() {
+  const link = document.getElementById("reportClassificationBtn");
+  const prompt = document.getElementById("feedbackPrompt");
+  if (!link) return;
+  const promptVisible = prompt && !prompt.classList.contains("hidden");
+  if (promptVisible) hide(link); else show(link);
+}
+
 export function showCommunitySection(barcode, community, status = null) {
   const communitySection = document.getElementById("communitySection");
   const feedbackPrompt = document.getElementById("feedbackPrompt");
@@ -89,6 +101,7 @@ export function showCommunitySection(barcode, community, status = null) {
     hide(feedbackPrompt);
     hide(feedbackThanks);
     show(communitySection);
+    syncReportLink();
     return;
   }
   if (barcode && !voted[voteKey]) {
@@ -105,6 +118,7 @@ export function showCommunitySection(barcode, community, status = null) {
   }
 
   show(communitySection);
+  syncReportLink();
 }
 
 export function hideCommunitySection() {
@@ -127,6 +141,7 @@ export async function submitFeedback(barcode, signal) {
     ? "Thanks for confirming."
     : "Thanks for telling us. We'll review it.";
   show(feedbackThanks);
+  syncReportLink();
 
   try {
     const resp = await fetchWithTimeout(
@@ -151,6 +166,7 @@ export async function submitFeedback(barcode, signal) {
         hide(feedbackThanks);
         feedbackThanks.classList.remove("feedback-thanks--error");
         show(feedbackPrompt);
+        syncReportLink();
       }, 3000);
     }
   } catch {
@@ -163,6 +179,7 @@ export async function submitFeedback(barcode, signal) {
       hide(feedbackThanks);
       feedbackThanks.classList.remove("feedback-thanks--error");
       show(feedbackPrompt);
+      syncReportLink();
     }, 3000);
     reportClientEvent("feedback_failed", { barcode, error_msg: "network_error" });
   }
