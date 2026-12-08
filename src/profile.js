@@ -23,6 +23,21 @@ export function setActiveProfile(profileId) {
     btn.classList.toggle("mode-pill--active", active);
     btn.setAttribute("aria-pressed", active ? "true" : "false");
   });
+  renderModeDesc(profileId);
+}
+
+/**
+ * The active mode's one-line description, shown under the pills. Tooltips
+ * (title=) are invisible on touch screens, so this is the only way most
+ * people ever learn what a mode means.
+ */
+function renderModeDesc(profileId) {
+  const name = document.getElementById("modeDescName");
+  const text = document.getElementById("modeDescText");
+  const p = PROFILES.find(x => x.id === profileId);
+  if (!p) return;
+  if (name) name.textContent = `${p.label} mode`;
+  if (text) text.textContent = p.desc;
 }
 
 // ── Profile selector initialization ─────────────────────────────────────────
@@ -36,11 +51,8 @@ export function initProfileSelector({ onProfileChange } = {}) {
   const bar = document.getElementById("modeBar");
   if (!bar) return;
 
-  // Label
-  const lbl = document.createElement("span");
-  lbl.className = "mode-bar-label";
-  lbl.textContent = "Mode:";
-  bar.appendChild(lbl);
+  const pills = document.createElement("div");
+  pills.className = "mode-pills";
 
   const current = getActiveProfile();
   PROFILES.forEach(p => {
@@ -49,7 +61,7 @@ export function initProfileSelector({ onProfileChange } = {}) {
     btn.className = "mode-pill";
     btn.dataset.profile = p.id;
     btn.textContent = p.label;
-    btn.title = p.desc;
+    btn.setAttribute("aria-describedby", "modeDesc");
     const active = p.id === current;
     btn.classList.toggle("mode-pill--active", active);
     btn.setAttribute("aria-pressed", active ? "true" : "false");
@@ -60,17 +72,31 @@ export function initProfileSelector({ onProfileChange } = {}) {
         onProfileChange(p.id, prev);
       }
     });
-    bar.appendChild(btn);
+    pills.appendChild(btn);
   });
+  bar.appendChild(pills);
 
-  // "?" help link → modes.html
+  // Active mode's description + link to the full explanation.
+  const desc = document.createElement("p");
+  desc.id = "modeDesc";
+  desc.className = "mode-desc";
+  desc.setAttribute("aria-live", "polite");
+  const name = document.createElement("strong");
+  name.id = "modeDescName";
+  name.className = "mode-desc-name";
+  const sep = document.createTextNode(" \u00B7 ");
+  const text = document.createElement("span");
+  text.id = "modeDescText";
+  desc.append(name, sep, text);
+  bar.appendChild(desc);
+
   const help = document.createElement("a");
-  help.className = "mode-help-btn";
+  help.className = "mode-help-link";
   help.href = "./modes.html";
-  help.textContent = "?";
-  help.setAttribute("aria-label", "Learn what each mode means");
-  help.title = "What do these modes mean?";
+  help.textContent = "What do the modes mean?";
   bar.appendChild(help);
+
+  renderModeDesc(current);
 }
 
 // Re-export for convenience

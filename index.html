@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Jaini</title>
+    <title>Jaini: check if food is Jain-friendly</title>
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.json" />
@@ -97,9 +97,15 @@
       <!-- ═══════════════════════════════════════════
            SCAN CARD
       ═══════════════════════════════════════════ -->
+      <div class="home-hero">
+        <h1 class="home-title">Is this food Jain-friendly? Scan to find out.</h1>
+      </div>
+
       <section class="card scan-card" aria-labelledby="scan-heading">
         <h2 class="card-heading" id="scan-heading">Scan or enter a barcode</h2>
         <p class="card-sub">Scan a barcode or type it in below.</p>
+        <!-- Anonymous free-scan allowance (filled by verdict.js updateFreeScanHint) -->
+        <p id="freeScanHint" class="free-scan-hint hidden"></p>
 
         <!-- Camera area - hidden until user taps button -->
         <div id="cameraArea" class="camera-area hidden" role="region" aria-label="Camera scanner">
@@ -189,11 +195,16 @@
       <!-- ═══════════════════════════════════════════
            RESULT CARD
       ═══════════════════════════════════════════ -->
-      <section id="resultSection" class="card result-card hidden" aria-live="polite" aria-labelledby="result-heading">
+      <!-- Always-present screen-reader announcer for the outcome ("Result:
+           Uncertain. Coca-Cola. Medium confidence."). The result card itself is
+           not a live region: that read out every chip and row. -->
+      <div id="verdictAnnouncer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+
+      <section id="resultSection" class="card result-card hidden" aria-labelledby="result-heading">
         <h2 class="sr-only" id="result-heading">Scan result</h2>
 
         <!-- Status badge -->
-        <div id="verdictCard" class="verdict verdict-UNKNOWN" role="status">
+        <div id="verdictCard" class="verdict verdict-UNKNOWN">
           <div class="verdict-badge" id="verdictBadge">
             <span id="verdictIcon" class="verdict-icon" aria-hidden="true"></span>
             <span id="statusLabel" class="verdict-label"></span>
@@ -298,13 +309,13 @@
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
               Looks right
             </button>
-            <button type="button" id="feedbackIncorrectBtn" class="feedback-btn feedback-btn--incorrect" aria-label="Flag this verdict as possibly incorrect">
+            <button type="button" id="feedbackIncorrectBtn" class="feedback-btn feedback-btn--incorrect" aria-label="Something's wrong with this result: tell us">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
-              Flag
+              Something's wrong
             </button>
           </div>
           <span id="feedbackThanks" class="feedback-thanks hidden" aria-live="polite"></span>
-          <button type="button" id="reportClassificationBtn" class="btn-link report-classification-link">Report incorrect classification</button>
+          <button type="button" id="reportClassificationBtn" class="btn-link report-classification-link">Something wrong? Tell us</button>
         </div>
 
         <!-- Alternatives (shown only for RED/ORANGE/YELLOW). Each item links out
@@ -401,7 +412,7 @@
             </span>
             <div class="legend-body">
               <strong class="legend-label">Jain-restricted</strong>
-              <p class="legend-desc">Contains ingredients restricted in your current mode: root vegetables, onion/garlic, or in stricter modes: honey, fermented ingredients, and leafy greens.</p>
+              <p class="legend-desc">Contains ingredients restricted in your current mode: root vegetables, onion, garlic or honey (in every mode), plus yeast, fermented foods, alcohol, greens or sprouts in stricter modes.</p>
             </div>
           </li>
           <li class="legend-item legend-ORANGE" role="listitem">
@@ -489,7 +500,8 @@
     <!-- ═══════════════════════════════════════════
          GET THE APP
     ═══════════════════════════════════════════ -->
-    <div class="get-app-banner">
+    <!-- Hidden until the store listings are public: see "GET THE APP: OFF" in style.css. -->
+    <div id="getAppBanner" class="get-app-banner">
       <a id="getAppLink" href="https://apps.apple.com/app/id6760580801" class="get-app-btn" aria-label="Get Jaini on your phone">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
         Get the App
@@ -662,7 +674,11 @@
             <!-- Google Identity Services renders its button here -->
           </div>
 
-          <p class="auth-modal-disclaimer">By signing in, you agree to receive a weekly digest of new Jain-safe products. You can opt out at any time.</p>
+          <label class="auth-digest-optin">
+            <input type="checkbox" id="authDigestOptIn" />
+            <span>Email me a weekly digest of new Jain-friendly products</span>
+          </label>
+          <p class="auth-modal-disclaimer">Optional. You can turn it off any time from your account menu.</p>
         </div>
 
         <!-- ── Sent state: check your email ──────────────── -->
@@ -695,7 +711,7 @@
     <div id="reportModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reportModalTitle">
       <div class="modal-box">
         <div class="modal-header">
-          <h2 id="reportModalTitle" class="modal-title">Report incorrect classification</h2>
+          <h2 id="reportModalTitle" class="modal-title">Something wrong? Tell us</h2>
           <button type="button" class="modal-close" id="reportCloseBtn" aria-label="Close">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
@@ -705,15 +721,15 @@
           <label class="field-label" for="reportBarcodeDisplay">Barcode</label>
           <input type="text" id="reportBarcodeDisplay" class="form-input form-input--readonly" readonly aria-readonly="true" />
 
-          <label class="field-label" for="reportWhatWrong">What seems wrong? <span class="field-required" aria-hidden="true">*</span></label>
-          <textarea id="reportWhatWrong" class="form-input report-textarea" rows="3" maxlength="2000" placeholder="Describe the issue..." required aria-required="true"></textarea>
+          <label class="field-label" for="reportWhatWrong">What seems wrong? (optional)</label>
+          <textarea id="reportWhatWrong" class="form-input report-textarea" rows="3" maxlength="2000" placeholder="For example: the label says vegetarian, or an ingredient is missing"></textarea>
 
           <label class="field-label" for="reportCorrected">Corrected ingredients (optional)</label>
           <textarea id="reportCorrected" class="form-input report-textarea" rows="3" maxlength="20000" placeholder="Paste the correct ingredient text from the label..."></textarea>
 
           <label class="field-label" for="reportEmail">Your email (optional)</label>
           <input type="email" id="reportEmail" class="form-input" maxlength="254" placeholder="you@example.com" autocomplete="email" inputmode="email" spellcheck="false" />
-          <p class="field-help">Only used to follow up on your report. Not stored beyond this request.</p>
+          <p class="field-help">Only used to follow up on your report. It is stored with your report.</p>
 
           <div class="missing-actions missing-actions--text">
             <button type="button" id="reportCancelBtn" class="btn btn-secondary">Cancel</button>
