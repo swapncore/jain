@@ -165,7 +165,7 @@ async function handleIngredientsSubmit(e) {
       productName,
       brand: "",
       profile: getActiveProfile(),
-      accessToken: Auth.getAccessToken(),
+      accessToken: await Auth.getFreshAccessToken(),
     });
 
     if (ok) {
@@ -173,7 +173,7 @@ async function handleIngredientsSubmit(e) {
       closeModal(missingModal);
       resetMissingModal();
       // The submit response IS the verdict — render it as community/unverified.
-      displayVerdictData(buildCommunityVerdict(data, barcode), data.barcode || barcode);
+      displayVerdictData(buildCommunityVerdict(data, barcode), data.barcode || barcode, { source: "typed" });
       return;
     }
 
@@ -228,6 +228,7 @@ async function handleMissingSubmit(e) {
   showFormMsg(missingModal, "Submitting photo…", "info");
 
   try {
+    const tok = await Auth.getFreshAccessToken();
     const resp = await fetchWithTimeout(
       `${getApiBase()}${ENDPOINTS.submit_missing_photo}`,
       {
@@ -235,7 +236,7 @@ async function handleMissingSubmit(e) {
         headers: {
           "Content-Type": "application/json",
           "X-Client-Id": getClientId(),
-          ...(Auth.getAccessToken() ? { "Authorization": `Bearer ${Auth.getAccessToken()}` } : {}),
+          ...(tok ? { "Authorization": `Bearer ${tok}` } : {}),
         },
         body: JSON.stringify({
           barcode: missingBarcode?.value || "",

@@ -15,22 +15,59 @@
  */
 
 export const FREE_SCAN_KEY = "JAINI_FREE_SCANS";
+// Business rule: 3 free lookups per day for anonymous users. Do not change
+// here without a product decision (the backend enforces the same number).
 export const FREE_SCAN_LIMIT = 3;
 
-export function getFreeScanCount() {
+/** Local calendar day, "YYYY-MM-DD". Injectable clock for tests. */
+export function todayKey(now = new Date()) {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * The counter is stored WITH the day it belongs to: {"date":"2026-12-08","count":2}.
+ *
+ * It used to be a bare number that nothing ever reset, so the "3 free scans a
+ * day" allowance became a permanent lockout after the third scan: the
+ * pre-flight gate in verdict.js blocked before the server (which does reset
+ * daily) was even asked. A record from an earlier day, or a legacy bare
+ * number with no date, now reads as zero.
+ */
+function readRecord(now) {
   try {
-    const n = parseInt(localStorage.getItem(FREE_SCAN_KEY) || "0", 10);
-    return Number.isFinite(n) && n > 0 ? n : 0;
-  } catch { return 0; }
+    const raw = localStorage.getItem(FREE_SCAN_KEY);
+    if (!raw) return { date: todayKey(now), count: 0 };
+    const rec = JSON.parse(raw);
+    if (!rec || typeof rec !== "object" || rec.date !== todayKey(now)) {
+      return { date: todayKey(now), count: 0 };
+    }
+    const n = parseInt(rec.count, 10);
+    return { date: rec.date, count: Number.isFinite(n) && n > 0 ? n : 0 };
+  } catch { return { date: todayKey(now), count: 0 }; }
 }
 
-export function setFreeScanCount(count) {
-  try { localStorage.setItem(FREE_SCAN_KEY, String(Math.max(0, count))); } catch { /* storage disabled */ }
-  return Math.max(0, count);
+export function getFreeScanCount(now = new Date()) {
+  return readRecord(now).count;
 }
 
-export function incrementFreeScanCount() {
-  return setFreeScanCount(getFreeScanCount() + 1);
+export function setFreeScanCount(count, now = new Date()) {
+  const c = Math.max(0, Number.isFinite(count) ? count : 0);
+  try {
+    localStorage.setItem(FREE_SCAN_KEY, JSON.stringify({ date: todayKey(now), count: c }));
+  } catch { /* storage disabled */ }
+  return c;
+}
+
+export function incrementFreeScanCount(now = new Date()) {
+  return setFreeScanCount(getFreeScanCount(now) + 1, now);
+}
+
+/** Free scans left today, from the local mirror of the server's count. */
+export function freeScansRemaining(now = new Date()) {
+  return Math.max(0, FREE_SCAN_LIMIT - getFreeScanCount(now));
 }
 
 /**
@@ -76,7 +113,7 @@ export function recordServerLookup(serverRemaining = null) {
   return Math.max(0, FREE_SCAN_LIMIT - incrementFreeScanCount());
 }
 
-/** True when an anonymous user has no free scans left. */
-export function isFreeScanExhausted() {
-  return getFreeScanCount() >= FREE_SCAN_LIMIT;
+/** True when an anonymous user has no free scans left TODAY. */
+export function isFreeScanExhausted(now = new Date()) {
+  return getFreeScanCount(now) >= FREE_SCAN_LIMIT;
 }

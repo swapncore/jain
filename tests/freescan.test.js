@@ -20,6 +20,7 @@ import {
   FREE_SCAN_KEY, FREE_SCAN_LIMIT,
   getFreeScanCount, setFreeScanCount, incrementFreeScanCount,
   isFreeScanExhausted, readServerScansRemaining, recordServerLookup,
+  freeScansRemaining, todayKey,
 } from "../src/freescan.js";
 
 beforeEach(() => {
@@ -39,13 +40,28 @@ describe("local counter", () => {
 
   it("increments and persists", () => {
     expect(incrementFreeScanCount()).toBe(1);
-    expect(store[FREE_SCAN_KEY]).toBe("1");
+    expect(JSON.parse(store[FREE_SCAN_KEY])).toEqual({ date: todayKey(), count: 1 });
     expect(getFreeScanCount()).toBe(1);
   });
 
   it("is exhausted at the limit", () => {
     setFreeScanCount(FREE_SCAN_LIMIT);
     expect(isFreeScanExhausted()).toBe(true);
+  });
+
+  it("resets on a new day (the allowance is daily, not lifetime)", () => {
+    const day1 = new Date(2026, 11, 8, 23, 59);
+    const day2 = new Date(2026, 11, 9, 0, 1);
+    setFreeScanCount(FREE_SCAN_LIMIT, day1);
+    expect(isFreeScanExhausted(day1)).toBe(true);
+    expect(isFreeScanExhausted(day2)).toBe(false);
+    expect(getFreeScanCount(day2)).toBe(0);
+    expect(freeScansRemaining(day2)).toBe(FREE_SCAN_LIMIT);
+  });
+
+  it("treats a legacy undated counter as stale (old permanent lockout)", () => {
+    store[FREE_SCAN_KEY] = String(FREE_SCAN_LIMIT);
+    expect(isFreeScanExhausted()).toBe(false);
   });
 
   it("treats corrupt storage as zero rather than NaN", () => {

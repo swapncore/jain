@@ -123,25 +123,6 @@ export function showFormMsg(modal, message, type = "success") {
   show(msg);
 }
 
-// ── First-scan celebration ──────────────────────────────────────────────────
-
-export function showFirstScanCelebration() {
-  const toast = document.createElement("div");
-  toast.className = "first-scan-toast";
-  toast.setAttribute("role", "status");
-  const confetti = document.createElement("span");
-  confetti.className = "first-scan-confetti";
-  confetti.textContent = "\u{1F389}";
-  toast.appendChild(confetti);
-  toast.appendChild(document.createTextNode(" You're all set! Scan any product to check if it's Jain-friendly."));
-  document.body.appendChild(toast);
-  requestAnimationFrame(() => toast.classList.add("visible"));
-  setTimeout(() => {
-    toast.classList.remove("visible");
-    setTimeout(() => toast.remove(), 400);
-  }, 4000);
-}
-
 // ── Free scan banner ────────────────────────────────────────────────────────
 
 export function showFreeScanBanner(remaining, openAuthModalFn) {
@@ -154,16 +135,18 @@ export function showFreeScanBanner(remaining, openAuthModalFn) {
   banner.setAttribute("role", "status");
 
   const text = document.createElement("span");
-  text.textContent = remaining === 1
-    ? "1 free scan remaining. "
-    : `${remaining} free scans remaining. `;
+  text.textContent = remaining <= 0
+    ? "That was your last free scan today. "
+    : remaining === 1
+      ? "1 free scan left today. "
+      : `${remaining} free scans left today. `;
 
   const link = document.createElement("button");
   link.type = "button";
   link.className = "free-scan-signin";
-  link.textContent = "Sign in for unlimited scans";
+  link.textContent = "Sign in to keep scanning";
   link.addEventListener("click", () => {
-    openAuthModalFn("Sign in with Google for unlimited scans");
+    openAuthModalFn("Sign in to keep scanning");
     banner.remove();
   });
 

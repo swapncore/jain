@@ -35,8 +35,28 @@ let _accessToken = null;
 let _onAuthChange = null;
 
 export function getUser() { return _user; }
+/**
+ * Last-known ID token. Firebase ID tokens expire after ~1 hour, so prefer
+ * getFreshAccessToken() for any request: callers that used this cached value
+ * silently fell back to anonymous once it expired.
+ */
 export function getAccessToken() { return _accessToken; }
 export function isSignedIn() { return !!_user; }
+
+/**
+ * A valid ID token for the signed-in user, or null when signed out.
+ * Firebase's getIdToken() returns the cached token and transparently refreshes
+ * it when it is close to expiry, so this is cheap to call before every request.
+ */
+export async function getFreshAccessToken() {
+  if (_auth && _auth.currentUser) {
+    try {
+      _accessToken = await _auth.currentUser.getIdToken();
+      return _accessToken;
+    } catch { /* fall through to the cached value */ }
+  }
+  return _accessToken;
+}
 
 export function onAuthStateChange(callback) {
   _onAuthChange = callback;

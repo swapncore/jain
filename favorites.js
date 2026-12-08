@@ -7,6 +7,7 @@
  */
 
 import { authFetch, isSignedIn } from "./auth.js";
+import { shortStatus, modeLabel } from "./lib/statuslabel.js";
 
 let _apiBase = "";
 let _getClientId = () => "";
@@ -245,6 +246,7 @@ function renderFavorites(items) {
       <button type="button" class="favorites-item-btn" data-barcode="${escHtml(item.barcode)}" aria-label="View ${escHtml(item.product_name || item.barcode)}">
         <span class="history-dot history-dot--${escHtml(statusClass)}" aria-hidden="true"></span>
         <span class="favorites-item-name">${escHtml(item.product_name || item.barcode)}</span>
+        <span class="favorites-item-status">${escHtml([shortStatus(item.status), modeLabel(item.profile || _getProfile())].filter(Boolean).join(" · "))}</span>
         ${item.brand ? `<span class="favorites-item-brand">${escHtml(item.brand)}</span>` : ""}
       </button>
       <button type="button" class="favorites-remove-btn" data-barcode="${escHtml(item.barcode)}" aria-label="Remove ${escHtml(item.product_name || item.barcode)} from favorites">

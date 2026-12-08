@@ -10,7 +10,7 @@ import { startScanning, stopScanning, bindTorchEvent, preWarmBarcodeLibs } from 
 import {
   initVerdict, fetchVerdict, renderError, hideResult,
   updateManualState, isManualValid, clearVerdictCache, displayVerdictData,
-  bindShareEvent, FREE_SCAN_KEY,
+  bindShareEvent, isFreeScanBlocked, renderFreeLimitReached, updateFreeScanHint,
 } from "./src/verdict.js";
 import { renderHistory, syncServerHistory, clearHistory } from "./src/history.js";
 import { bindFeedbackEvents } from "./src/community.js";
@@ -21,12 +21,16 @@ import { show, hide, setLoading, clearMessage, showMessage, openModal, closeModa
 import { getApiBase, getClientId, reportClientEvent } from "./src/api.js";
 import { MESSAGES, DEMO_BARCODES } from "./src/config.js";
 import { historyLoad } from "./lib/history.js";
-import { canScan, canLoadThirdParty } from "./src/consent.js";
+import { canScan, canLoadThirdParty, hasDecided } from "./src/consent.js";
 import { initConsentBanner, openConsentPrompt } from "./src/consentBanner.js";
 
 import * as Auth from "./auth.js";
 import * as Favorites from "./favorites.js";
 import * as Monetization from "./monetization.js";
+
+// Weekly-digest opt-in ticked in the sign-in sheet. Kept in localStorage so
+// the choice survives an email-link sign-in that completes on a page reload.
+const DIGEST_OPTIN_KEY = "JAINI_DIGEST_OPTIN";
 
 // ── Auth modal: magic link form helpers ──────────────────────────────────────
 
@@ -105,7 +109,11 @@ const state = {
   lastScanAt:           0,
   pendingBarcode:       "",
   pendingCount:         0,
-  currentBarcode:       "",
+  currentBarcode:       "",   // product currently on screen ("" when none)
+  displayedSource:      "",   // "live" | "cache" | "typed" | "saved" | "notfound"
+  displayedProfile:     "",   // mode the on-screen verdict was computed for
+  displayedData:        null, // verdict payload on screen (typed-ingredients re-show)
+  lastLookup:           null, // {barcode, symbologyHint, opts} for "Try again"
 };
 
 // ── Consent gate ──────────────────────────────────────────────────────────────
@@ -114,9 +122,39 @@ const state = {
 // dietary mode = Article 9 special-category data. It may run ONLY with essential
 // consent. This is the UI-side guard that stops the camera from even powering on;
 // fetchVerdict() in verdict.js is the network-side backstop.
-function ensureScanConsent() {
+//
+// A scan attempted before consent is remembered and RUN once the user allows
+// scanning (including a ?b= shared link that arrived on first visit). After an
+// explicit "Not now", we don't re-open the same wall in a loop: a short plain
+// notice explains why and offers to choose again.
+let _pendingScan = null;
+
+function showScanNeedsPermission() {
+  const box = document.createElement("div");
+  const p = document.createElement("p");
+  p.textContent = "Scanning needs your permission first. To check a product we send its barcode and your Jain mode to our server.";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn btn-primary btn-sm";
+  btn.textContent = "Choose again";
+  btn.addEventListener("click", () => openConsentPrompt());
+  box.append(p, btn);
+  showMessage({ variant: "info", domContent: box });
+}
+
+function ensureScanConsent(action) {
   if (canScan()) return true;
-  openConsentPrompt();
+  if (typeof action === "function") _pendingScan = action;
+  if (!hasDecided()) openConsentPrompt();
+  else showScanNeedsPermission();
+  return false;
+}
+
+// Free-scan gate for entry points that would otherwise power the camera on
+// just to be refused after the first read.
+function ensureFreeScanAvailable() {
+  if (!isFreeScanBlocked()) return true;
+  renderFreeLimitReached();
   return false;
 }
 
@@ -139,6 +177,13 @@ function openAuthModal(subtitle) {
   _clearMagicLinkError();
   const sub = document.getElementById("authModalSub");
   if (sub && subtitle) sub.textContent = subtitle;
+  // Digest opt-in defaults OFF; only a box the user ticked themselves is shown ticked.
+  const digest = document.getElementById("authDigestOptIn");
+  if (digest) {
+    let on = false;
+    try { on = localStorage.getItem(DIGEST_OPTIN_KEY) === "1"; } catch {}
+    digest.checked = on;
+  }
   openModal(authModal);
   // Opening the sign-in modal is an explicit intent to authenticate, so this is
   // the moment we're permitted to load Firebase + render Google's button.
@@ -193,6 +238,17 @@ async function _toggleEmailPref(value) {
     const emailPrefCheckbox = document.getElementById("emailPrefCheckbox");
     if (emailPrefCheckbox) emailPrefCheckbox.checked = !value;
   }
+}
+
+/** After sign-in: turn the digest ON only if the user ticked the opt-in box. */
+async function _applyDigestOptIn() {
+  let ticked = false;
+  try { ticked = localStorage.getItem(DIGEST_OPTIN_KEY) === "1"; } catch {}
+  if (!ticked) return;
+  try { localStorage.removeItem(DIGEST_OPTIN_KEY); } catch {}
+  await _toggleEmailPref(true);
+  const cb = document.getElementById("emailPrefCheckbox");
+  if (cb) cb.checked = true;
 }
 
 function closeUserDropdown() {
@@ -263,10 +319,11 @@ function renderDemoChips() {
       btn.appendChild(label);
       btn.addEventListener("click", () => {
         if (state.inFlight || state.scanLocked) return;
-        if (!ensureScanConsent()) return;
+        if (!ensureScanConsent(() => btn.click())) return;
         const manualInput = document.getElementById("manualBarcode");
         if (manualInput) { manualInput.value = d.barcode; updateManualState(); }
-        fetchVerdict(d.barcode).catch(() => renderError(MESSAGES.genericError));
+        // Examples never use up one of the 3 daily free scans.
+        fetchVerdict(d.barcode, null, { exempt: true }).catch(() => renderError(MESSAGES.genericError));
       });
       grid.appendChild(btn);
     });
@@ -276,21 +333,24 @@ function renderDemoChips() {
 
 // ── Render history wrapper ──────────────────────────────────────────────────
 
+// A Recent-scans tap shows the LIVE verdict (the saved one can be stale, and
+// older saved entries hold no ingredient list, which used to trigger a false
+// "No ingredient data" warning). The saved entry is only a labelled fallback
+// for when we can't check (offline, or out of free scans).
+function doRenderHistoryRescan(barcode, entry) {
+  stopScanning(state);
+  fetchVerdict(barcode, null, { exempt: true, savedEntry: entry || null })
+    .catch(() => renderError(MESSAGES.genericError));
+}
+
 function doRenderHistory() {
   renderHistory({
     state,
-    onRescan: (barcode, verdictData, entryProfile) => {
+    onRescan: (barcode, verdictData, entryProfile, entry) => {
       // Re-displaying a stored verdict is still processing the dietary mode, so
-      // it is gated too. (fetchVerdict has its own backstop for the else-branch.)
-      if (!ensureScanConsent()) return;
-      if (verdictData && entryProfile === getActiveProfile()) {
-        clearMessage();
-        hideResult();
-        stopScanning(state);
-        displayVerdictData(verdictData, barcode, true);
-      } else {
-        fetchVerdict(barcode).catch(() => renderError(MESSAGES.genericError));
-      }
+      // it is gated too.
+      if (!ensureScanConsent(() => doRenderHistoryRescan(barcode, entry))) return;
+      doRenderHistoryRescan(barcode, entry);
     },
   });
   // Examples and history are mutually exclusive: the chips are the empty state.
@@ -322,7 +382,10 @@ function bindEvents() {
   manualForm.addEventListener("submit", e => {
     e.preventDefault();
     if (state.inFlight || state.scanLocked) return;
-    if (!ensureScanConsent()) return;
+    if (!ensureScanConsent(() => {
+      if (manualForm.requestSubmit) manualForm.requestSubmit();
+      else manualForm.dispatchEvent(new Event("submit", { cancelable: true }));
+    })) return;
     if (!updateManualState()) {
       showMessage({ variant: "error", message: MESSAGES.invalidBarcode });
       return;
@@ -330,12 +393,13 @@ function bindEvents() {
     stopScanning(state);
     hide(cameraArea);
     state.scanLocked = true;
-    fetchVerdict(manualInput.value);
+    fetchVerdict(manualInput.value).catch(() => renderError(MESSAGES.genericError));
   });
 
   // Camera start
   startCameraBtn.addEventListener("click", () => {
-    if (!ensureScanConsent()) return;
+    if (!ensureScanConsent(() => startCameraBtn.click())) return;
+    if (!ensureFreeScanAvailable()) return;
     hideResult();
     clearMessage();
     setLoading(false, "Looking up product\u2026", isManualValid);
@@ -352,7 +416,8 @@ function bindEvents() {
 
   // New scan
   newScanBtn.addEventListener("click", () => {
-    if (!ensureScanConsent()) return;
+    if (!ensureScanConsent(() => newScanBtn.click())) return;
+    if (!ensureFreeScanAvailable()) return;
     clearMessage();
     hideResult();
     setLoading(false, "Looking up product\u2026", isManualValid);
@@ -364,7 +429,8 @@ function bindEvents() {
 
   // Try another barcode (from not-found state)
   document.getElementById("tryAnotherBtn")?.addEventListener("click", () => {
-    if (!ensureScanConsent()) return;
+    if (!ensureScanConsent(() => document.getElementById("tryAnotherBtn")?.click())) return;
+    if (!ensureFreeScanAvailable()) return;
     clearMessage();
     hideResult();
     hide(newScanBtn);
@@ -548,6 +614,14 @@ function bindAuthEvents() {
     if (e.target === authModal) closeModal(authModal);
   });
 
+  // Sign-in sheet: unticked-by-default digest opt-in
+  document.getElementById("authDigestOptIn")?.addEventListener("change", (e) => {
+    try {
+      if (e.target.checked) localStorage.setItem(DIGEST_OPTIN_KEY, "1");
+      else localStorage.removeItem(DIGEST_OPTIN_KEY);
+    } catch {}
+  });
+
   // Email preference toggle
   document.getElementById("emailPrefCheckbox")?.addEventListener("change", (e) => {
     _toggleEmailPref(e.target.checked);
@@ -597,7 +671,7 @@ async function init() {
     state,
     openAuthModal,
     renderHistory: doRenderHistory,
-    onNeedConsent: openConsentPrompt,
+    onNeedConsent: (action) => { ensureScanConsent(action); },
   });
 
   // URL params for shared links
@@ -609,12 +683,37 @@ async function init() {
   }
 
   // Profile selector with re-fetch on change
+  // Re-check the product that is ON SCREEN (whatever path showed it: typed,
+  // camera, example, Recent scans, saved, shared link). This used to re-fetch
+  // state.lastBarcode, which only the camera sets, so changing mode after a
+  // typed barcode re-checked a different, older product.
   initProfileSelector({
-    onProfileChange: (newProfile, prevProfile) => {
+    onProfileChange: (newProfile) => {
       const resultSection = document.getElementById("resultSection");
-      if (state.lastBarcode && resultSection && !resultSection.classList.contains("hidden")) {
-        fetchVerdict(state.lastBarcode);
-      }
+      const barcode = state.currentBarcode;
+      if (!barcode || !resultSection || resultSection.classList.contains("hidden")) return;
+      if (state.displayedSource === "notfound") return; // not mode-dependent
+      if (state.inFlight) return;
+
+      const prevData = state.displayedData;
+      const prevProfile = state.displayedProfile;
+      const wasTyped = state.displayedSource === "typed";
+      // Same product, new mode: never uses up a free scan.
+      fetchVerdict(barcode, null, {
+        exempt: true,
+        // A verdict worked out from typed ingredients may not be retrievable by
+        // barcode yet. Keep it on screen, labelled with the mode it was
+        // checked in, and say plainly how to check it in the new mode.
+        onNotFound: wasTyped && prevData ? () => {
+          displayVerdictData(prevData, barcode, { source: "typed", profile: prevProfile });
+          const prevLabel = PROFILES.find(p => p.id === prevProfile)?.label || "the previous";
+          const newLabel = PROFILES.find(p => p.id === newProfile)?.label || "the new";
+          showMessage({
+            variant: "info",
+            message: `This result was checked in ${prevLabel} mode from the ingredients you typed. To check it in ${newLabel} mode, tap "Add ingredients from the label" and send them again.`,
+          });
+        } : null,
+      }).catch(() => renderError(MESSAGES.genericError));
     },
   });
 
@@ -628,6 +727,18 @@ async function init() {
   initConsentBanner({
     onDecision: (rec) => {
       if (rec?.thirdParty === true) ensureAuthReady().catch(() => {});
+      if (rec?.essential === true) {
+        clearMessage();
+        preWarmBarcodeLibs();
+        // Resume the scan the user was trying to do before we asked.
+        const action = _pendingScan;
+        _pendingScan = null;
+        if (action) { try { action(); } catch { /* the scan path reports its own errors */ } }
+      } else if (_pendingScan) {
+        // Declined while a scan (e.g. a shared link) was waiting: say why
+        // nothing happened, with a way to choose again.
+        showScanNeedsPermission();
+      }
     },
   });
 
@@ -635,6 +746,7 @@ async function init() {
   hideResult();
   clearMessage();
   updateManualState();
+  updateFreeScanHint();
   hide(document.getElementById("cameraArea"));
   hide(document.getElementById("cameraBlockedMsg"));
   hide(document.getElementById("newScanBtn"));
@@ -652,9 +764,13 @@ async function init() {
       closeModal(authModal);
     }
     if (user) {
-      localStorage.removeItem(FREE_SCAN_KEY);
       document.getElementById("freeScanBanner")?.remove();
+      // The "used today's free scans" notice no longer applies.
+      if (document.querySelector("#messageBox .limit-notice")) clearMessage();
+      show(document.getElementById("scanTriggerArea"));
+      _applyDigestOptIn().catch(() => {});
     }
+    updateFreeScanHint();
     if (user) syncServerHistory(doRenderHistory);
   });
 
@@ -705,6 +821,8 @@ async function init() {
   updateAuthNav(Auth.getUser());
 
   // Auto-fetch shared barcode
+  // (Before consent, fetchVerdict hands this lookup to the consent gate, which
+  // runs it as soon as the user allows scanning.)
   if (_urlBarcode && /^\d{8}$|^\d{12,13}$/.test(_urlBarcode)) {
     history.replaceState(null, "", window.location.pathname);
     fetchVerdict(_urlBarcode).catch(() => renderError(MESSAGES.genericError));
@@ -725,6 +843,8 @@ if ("serviceWorker" in navigator) {
 
 // ── App store link detection ────────────────────────────────────────────────
 (function () {
+  // The banner's visibility is a single CSS flag (see "GET THE APP: OFF" in
+  // style.css); this only picks the right store when it is shown.
   const ua = navigator.userAgent || "";
   const isIOS = /iPad|iPhone|iPod/.test(ua) || (/Mac/.test(navigator.userAgentData?.platform || navigator.platform || "") && navigator.maxTouchPoints > 1);
   const link = document.getElementById("getAppLink");

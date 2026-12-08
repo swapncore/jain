@@ -128,7 +128,7 @@ export function verdictCaveat(status, data) {
   if (conf === "MED") {
     return {
       tone: "info",
-      text: "Confidence is medium: some ingredients could not be matched exactly. Check the label if this product matters to you.",
+      text: "Confidence is medium: some ingredients could not be matched exactly. Check the label to be sure.",
     };
   }
   return null;
