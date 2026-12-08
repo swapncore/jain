@@ -1040,7 +1040,13 @@ export async function fetchVerdict(rawBarcode, symbologyHint = null, opts = {}) 
       return;
     }
 
-    renderError(resp.status >= 500 ? SERVER_ERROR_MSG
+    // The API's own plain-English message for barcode typos ("That number
+    // doesn't look like a complete barcode...") beats a generic error.
+    const typo = resp.status === 400
+      && (data.error === "INVALID_CHECK_DIGIT" || data.error === "INVALID_BARCODE")
+      && typeof data.message === "string" && data.message;
+    renderError(typo ? data.message
+      : resp.status >= 500 ? SERVER_ERROR_MSG
       : resp.status === 429 ? BUSY_ERROR_MSG
       : REQUEST_ERROR_MSG);
     if (scanStatus) scanStatus.textContent = "Lookup failed.";

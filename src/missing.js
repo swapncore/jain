@@ -178,11 +178,16 @@ async function handleIngredientsSubmit(e) {
     }
 
     if (status === 409) {
-      // Someone already submitted this barcode. The product now exists, so the
-      // verdict endpoint can answer — show that instead of an error.
-      closeModal(missingModal);
-      resetMissingModal();
-      await fetchVerdict(barcode).catch(() => {});
+      // The product already has a real verdict (or someone already submitted
+      // it). Say so in the form rather than closing silently; the server's
+      // message explains why, and the verdict refresh shows the current answer.
+      showFormMsg(missingModal, data.message || "This product already has ingredient data, so we've refreshed its result.", "info");
+      reportClientEvent("submission_conflict", { barcode, error_msg: data?.error || "" });
+      setTimeout(async () => {
+        closeModal(missingModal);
+        resetMissingModal();
+        await fetchVerdict(barcode).catch(() => {});
+      }, 2500);
       return;
     }
 
