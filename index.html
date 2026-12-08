@@ -203,59 +203,56 @@
       <section id="resultSection" class="card result-card hidden" aria-labelledby="result-heading">
         <h2 class="sr-only" id="result-heading">Scan result</h2>
 
-        <!-- Status badge -->
+        <!-- ── 1. ANSWER ──────────────────────────────────────────────
+             Answer first, in the order a person in a shop aisle needs it:
+             what was scanned, one status word, one plain sentence. Same
+             structure and wording as the iOS VerdictCard (src/verdictcopy.js).
+             This markup is also the template restoreVerdictCard() puts back
+             after the loading skeleton. -->
         <div id="verdictCard" class="verdict verdict-UNKNOWN">
+          <!-- No aria-hidden: the product name is the only text that says
+               WHICH product was scanned. -->
+          <div id="productDetails" class="verdict-product hidden">
+            <h3 id="productNameText" class="product-name"></h3>
+            <p id="productMetaText" class="product-meta-line"></p>
+          </div>
           <div class="verdict-badge" id="verdictBadge">
             <span id="verdictIcon" class="verdict-icon" aria-hidden="true"></span>
-            <span id="statusLabel" class="verdict-label"></span>
+            <span class="verdict-status">
+              <span id="statusLabel" class="verdict-label"></span>
+              <span id="modeChip" class="verdict-mode"></span>
+            </span>
           </div>
           <p id="explainText" class="verdict-explain"></p>
-          <div class="verdict-meta-row">
-            <!-- Present in the initial markup so cached history views get the
-                 confidence chip too: restoreVerdictCard() only rebuilds this
-                 row after a skeleton, which cached renders never show. -->
-            <span id="confidenceText" class="confidence-chip"></span>
-            <span id="modeChip" class="mode-result-chip" title="Strictness mode used for this scan"></span>
-          </div>
+          <div id="summaryMore" class="verdict-explain-more"></div>
+          <!-- Data source provenance badge (community-submitted vs curated) -->
+          <div id="dataSourceBadge" class="data-source-badge hidden" role="status"></div>
         </div>
 
-        <!-- Product details -->
-        <!-- NOTE: no aria-hidden here. It used to be hard-coded aria-hidden="true"
-             and never removed when the block was shown, so the product name and
-             brand: the only text that says WHICH product was scanned: were
-             invisible to screen readers on every single result. -->
-        <div id="productDetails" class="product-details hidden">
-          <div class="product-meta">
-            <p id="productNameText" class="product-name"></p>
-            <p id="brandText" class="product-brand"></p>
-            <p id="barcodeInfo" class="product-barcode-info"></p>
-          </div>
-        </div>
+        <!-- Saved-result note (offline / out of free scans). -->
+        <div id="verdictNotes" class="verdict-notes"></div>
 
-        <!-- Data source provenance badge (community-submitted vs curated) -->
-        <div id="dataSourceBadge" class="data-source-badge hidden" role="status"></div>
-
-        <!-- Reason chips -->
-        <div id="reasonChips" class="chips" role="list" aria-label="Flagged reasons"></div>
+        <!-- ── 2. FINDINGS ────────────────────────────────────────────
+             The real flagged ingredients grouped by why; clean ones are
+             counted, not listed. -->
+        <section id="ingredientSection" class="findings-section hidden" aria-labelledby="ingredients-heading">
+          <h3 id="ingredients-heading" class="section-heading">What we found</h3>
+          <div id="ingredientRows" class="finding-groups"></div>
+          <!-- Older saved results have reason codes but no per-ingredient
+               breakdown: those show as chips under "Why". -->
+          <div id="reasonChips" class="chips" role="list" aria-label="Flagged reasons"></div>
+          <div id="confidenceNote" class="confidence-note-wrap"></div>
+        </section>
 
         <!-- ── UNKNOWN verdict guidance ─────────────────────────────────
              Shown only for a real UNKNOWN verdict (the product IS in our data,
-             but the evidence will not support a call). This is a first-class
-             outcome, not an error state: it explains what the answer means,
-             why it happened, and what the reader can do about it. -->
-        <div id="unknownGuidance" class="unknown-guidance hidden" aria-labelledby="unknown-guidance-heading">
-          <h3 class="unknown-guidance-heading" id="unknown-guidance-heading">What this means</h3>
+             but the evidence will not support a call). An answer, not an
+             error: same weight, honest explanation, one useful action. -->
+        <div id="unknownGuidance" class="unknown-guidance hidden" role="note">
           <p class="unknown-guidance-lead">
-            Jaini could not reach a verdict for this product. This is <strong>not</strong> a pass and
-            <strong>not</strong> a fail: it means the ingredient evidence available is not good enough to
-            say either way, and saying nothing is more honest than guessing.
-          </p>
-          <p class="unknown-guidance-subhead">Why this happens</p>
-          <ul id="unknownCauses" class="unknown-guidance-causes"></ul>
-          <p class="unknown-guidance-next">
-            <strong>What to do:</strong> read the ingredient list printed on the packaging. If you have the
-            pack in your hand, adding the ingredients below gives you a verdict straight away and helps
-            everyone who scans it after you.
+            Rather than guess, we're telling you we don't know. The label on the pack is the
+            authority here. Add its ingredient list and we'll check it straight away. It helps
+            the next person too.
           </p>
           <div class="unknown-guidance-actions">
             <button type="button" class="btn btn-primary btn-sm" data-open-missing id="unknownAddIngredientsBtn">Add ingredients from the label</button>
@@ -277,28 +274,14 @@
           </div>
         </div>
 
-        <!-- Ingredient review -->
-        <section id="ingredientSection" class="ingredient-section hidden" aria-labelledby="ingredients-heading">
-          <h3 id="ingredients-heading" class="section-heading">Ingredient review</h3>
-
-          <!-- Raw ingredient text -->
-          <details class="ingredients-raw-details" id="ingredientRawDetails">
-            <summary class="ingredients-raw-summary">View full ingredient text</summary>
-            <p id="ingredientsText" class="ingredients-raw-text"></p>
-          </details>
-
-          <!-- Categorised rows -->
-          <div id="ingredientRows" class="ingredient-rows" role="list" aria-label="Ingredients by category"></div>
-
-          <!-- Shown INSTEAD of the category rows when there is no ingredient
-               evidence at all. Four category headers each reading "None" look
-               like a completed check that found nothing wrong; in that case
-               nothing was checked, and the difference matters. -->
-          <p id="ingredientEmpty" class="ingredient-empty hidden">
-            No ingredient list was available for this product, so no ingredient-level
-            check could be performed. Read the list printed on the packaging.
-          </p>
-        </section>
+        <!-- ── 3. DETAIL: the label as printed, on demand ─────────────── -->
+        <details class="full-list hidden" id="ingredientRawDetails">
+          <summary class="full-list-toggle">Full ingredient list</summary>
+          <div class="full-list-body">
+            <p class="full-list-label">As printed on the pack</p>
+            <p id="ingredientsText" class="full-list-text"></p>
+          </div>
+        </details>
 
         <!-- Community verification -->
         <div id="communitySection" class="community-section hidden" aria-label="Community verification">

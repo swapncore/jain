@@ -15,7 +15,6 @@ import {
   getConfidenceMeta,
   hasIngredientEvidence,
   verdictCaveat,
-  UNKNOWN_CAUSES,
 } from "../src/confidence.js";
 import { STATUS_META } from "../src/config.js";
 
@@ -145,7 +144,7 @@ describe("verdictCaveat", () => {
       ingredient_categories: { RED: [], ORANGE: [], YELLOW: [], GREEN: [] },
     });
     expect(caveat.tone).toBe("warn");
-    expect(caveat.text.toLowerCase()).toContain("no ingredient data");
+    expect(caveat.text.toLowerCase()).toContain("no ingredient list");
   });
 
   it("never tells the reader a verdict is confirmed or safe", () => {
@@ -162,6 +161,15 @@ describe("verdictCaveat", () => {
   // UNKNOWN already says "we could not determine this" across the whole card.
   // Stacking a warning on top turns an honest answer into what looks like an
   // error, which is exactly the framing UNKNOWN must not have.
+  it("says nothing about HIGH confidence, and only MED/LOW otherwise", () => {
+    expect(verdictCaveat("YELLOW", { ...withIngredients, confidence: "HIGH" })).toBeNull();
+    expect(verdictCaveat("ORANGE", { ...withIngredients })).toBeNull();
+    expect(verdictCaveat("ORANGE", { ...withIngredients, confidence: "MED" }).text)
+      .toBe("Medium confidence: part of the ingredient list was incomplete or hard to match.");
+    expect(verdictCaveat("RED", { ...withIngredients, confidence: "LOW" }).text)
+      .toBe("Low confidence: the ingredient text was sparse or unclear. Check the label before relying on this.");
+  });
+
   it("adds no caveat to UNKNOWN — the card is already the explanation", () => {
     expect(verdictCaveat("UNKNOWN", { confidence: "LOW", ingredients_text: "" })).toBeNull();
     expect(verdictCaveat("UNKNOWN", { ...withIngredients, confidence: "MED" })).toBeNull();
@@ -189,13 +197,6 @@ describe("UNKNOWN presentation", () => {
     }
   });
 
-  it("offers concrete, non-blaming reasons for the outcome", () => {
-    expect(UNKNOWN_CAUSES.length).toBeGreaterThanOrEqual(2);
-    for (const cause of UNKNOWN_CAUSES) {
-      expect(typeof cause).toBe("string");
-      expect(cause.length).toBeGreaterThan(10);
-    }
-  });
 });
 
 describe("unrecognised statuses degrade to UNKNOWN", () => {

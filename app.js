@@ -9,7 +9,7 @@ import { initProfileSelector, getActiveProfile, setActiveProfile, PROFILES } fro
 import { startScanning, stopScanning, bindTorchEvent, preWarmBarcodeLibs } from "./src/scanner.js";
 import {
   initVerdict, fetchVerdict, renderError, hideResult,
-  updateManualState, isManualValid, clearVerdictCache, displayVerdictData,
+  updateManualState, isManualValid, clearVerdictCache, displayVerdictData, rejectIfWrongCheckDigit,
   bindShareEvent, isFreeScanBlocked, renderFreeLimitReached, updateFreeScanHint,
 } from "./src/verdict.js";
 import { renderHistory, syncServerHistory, clearHistory } from "./src/history.js";
@@ -382,6 +382,9 @@ function bindEvents() {
   manualForm.addEventListener("submit", e => {
     e.preventDefault();
     if (state.inFlight || state.scanLocked) return;
+    // A typo'd check digit gets a friendly inline message, not a lookup (and
+    // not a consent prompt for a number we would refuse anyway).
+    if (updateManualState() && rejectIfWrongCheckDigit()) return;
     if (!ensureScanConsent(() => {
       if (manualForm.requestSubmit) manualForm.requestSubmit();
       else manualForm.dispatchEvent(new Event("submit", { cancelable: true }));

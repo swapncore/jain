@@ -17,6 +17,8 @@
  * contradiction rather than as "friendly, but poorly evidenced".
  */
 
+import { CONFIDENCE_NOTE, CONFIDENCE_NOTE_NO_LIST } from "./verdictcopy.js";
+
 /**
  * Descriptions of each confidence level.
  *
@@ -97,10 +99,13 @@ export function hasIngredientEvidence(data) {
 
 /**
  * The caveat to display under a verdict, or null when none is warranted.
+ * Confidence is surfaced only when it is MEDIUM or LOW: HIGH is the default
+ * and saying it on every card is noise. Wording is shared with the iOS app
+ * (CONFIDENCE_NOTE in src/verdictcopy.js).
  *
- * Ordering matters: "there was no ingredient data at all" is a stronger and more
- * specific statement than "confidence is low", so it wins. UNKNOWN never gets a
- * caveat from here — the whole card is already an explicit "we could not
+ * Ordering matters: "there was no ingredient list at all" is a stronger and
+ * more specific statement than "confidence is low", so it wins. UNKNOWN never
+ * gets a caveat from here: the whole card is already an explicit "we could not
  * determine this", and stacking a second warning on top of it turns an honest
  * answer into what looks like an error.
  *
@@ -112,35 +117,11 @@ export function verdictCaveat(status, data) {
   if (status === "UNKNOWN") return null;
 
   if (!hasIngredientEvidence(data)) {
-    return {
-      tone: "warn",
-      text: "No ingredient data was available for this product, so this verdict could not be checked against a list of ingredients. Read the packaging before deciding.",
-    };
+    return { tone: "warn", text: CONFIDENCE_NOTE_NO_LIST };
   }
 
   const conf = normalizeConfidence(data?.confidence);
-  if (conf === "LOW") {
-    return {
-      tone: "warn",
-      text: "Confidence is low: the ingredient data behind this verdict is thin or unclear. Treat it as a starting point and read the label.",
-    };
-  }
-  if (conf === "MED") {
-    return {
-      tone: "info",
-      text: "Confidence is medium: some ingredients could not be matched exactly. Check the label to be sure.",
-    };
-  }
+  if (conf === "LOW") return { tone: "warn", text: CONFIDENCE_NOTE.LOW };
+  if (conf === "MED") return { tone: "info", text: CONFIDENCE_NOTE.MED };
   return null;
 }
-
-/**
- * Why a product can come back UNKNOWN. Shown as a list inside the UNKNOWN
- * guidance panel so the state reads as a known, explained outcome rather than
- * as something having gone wrong.
- */
-export const UNKNOWN_CAUSES = [
-  "The ingredient list is missing from every source we check.",
-  "The ingredients are listed in a form we could not read reliably.",
-  "The product record is incomplete and has not been reviewed yet.",
-];

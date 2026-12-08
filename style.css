@@ -342,20 +342,7 @@ ul, ol { list-style: none; }
   border-color: var(--brand-dark);
 }
 
-/* Mode chip shown in result verdict block */
-.mode-result-chip {
-  display: inline-block;
-  font-size: 0.72rem;
-  font-weight: 500;
-  color: var(--muted);
-  background: var(--surface-2);
-  border: 1px solid var(--border-light);
-  border-radius: var(--r-pill);
-  padding: 0.15rem 0.55rem;
-  white-space: nowrap;
-}
 
-.mode-result-chip:empty { display: none; }
 
 .main-content {
   max-width: 720px;
@@ -731,74 +718,225 @@ ul, ol { list-style: none; }
   gap: 1rem;
 }
 
-/* Verdict block (BEM: .verdict-card, .verdict-card__badge, etc.) */
+/* ── Answer block ──────────────────────────────────────────────────────────
+   Answer first: product, one big status word with its mode, one plain
+   sentence. Nothing else competes for the glance. The card wears the status
+   hue (background/border/label); body text stays on --text so it is AA in
+   every status and both themes. */
 .verdict,
 .verdict-card {
   border-radius: var(--r-md);
-  padding: 1rem;
+  padding: 1.1rem 1.1rem 1.15rem;
   border: 1.5px solid var(--gray-border);
   background: var(--gray-bg);
   transition: background var(--transition), border-color var(--transition);
 }
 
+.verdict-product { margin-bottom: 0.85rem; }
+
+.verdict .product-name {
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.product-meta-line {
+  margin-top: 0.15rem;
+  font-size: 0.8rem;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+.product-meta-line:empty { display: none; }
+
 .verdict-badge,
 .verdict-card__badge {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
-  margin-bottom: 0.5rem;
+  gap: 0.75rem;
+  margin-bottom: 0.7rem;
 }
 
+/* Filled status disc: the hue behind a white mark (dark text-coloured mark in
+   dark mode, where the hue is light). Icon + word, never colour alone. */
 .verdict-icon,
 .verdict-card__icon {
   display: flex;
   align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.verdict-icon svg {
+  width: 26px;
+  height: 26px;
+  color: #ffffff;
+}
+
+.verdict-status {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .verdict-label,
 .verdict-card__title {
-  font-size: 1.1rem;
-  font-weight: 700;
-  line-height: 1.2;
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
 }
 
+.verdict-mode {
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-top: 0.1rem;
+}
+.verdict-mode:empty { display: none; }
+
+/* The one plain sentence. */
 .verdict-explain,
 .verdict-card__explain {
-  font-size: 0.92rem;
+  font-size: 1.02rem;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.45;
+}
+.verdict-explain:empty { display: none; }
+
+.verdict-explain-more {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 0.35rem;
+  font-size: 0.9rem;
   color: var(--text-2);
   line-height: 1.5;
-  margin-bottom: 0.5rem;
 }
+.verdict-explain-more:empty { display: none; }
 
-.verdict-meta-row,
-.verdict-card__meta {
+.verdict .data-source-badge { margin: 0.65rem 0 0; }
+
+.verdict-notes:empty { display: none; }
+
+/* ── What we found ─────────────────────────────────────────────────────── */
+.findings-section {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+.findings-section .section-heading { margin-bottom: 0; }
+
+.finding-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+.finding-groups:empty { display: none; }
+
+.finding-title {
+  display: flex;
   align-items: center;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.finding-group--RED .finding-title     { color: var(--red); }
+.finding-group--YELLOW .finding-title  { color: var(--yellow); }
+.finding-group--ORANGE .finding-title  { color: var(--orange); }
+.finding-group--UNKNOWN .finding-title { color: var(--gray); }
+
+.finding-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gray);
+}
+.finding-dot--RED     { background: var(--red); }
+.finding-dot--YELLOW  { background: var(--yellow); }
+.finding-dot--ORANGE  { background: var(--orange); }
+.finding-dot--GREEN   { background: var(--green); }
+
+.finding-items {
+  margin: 0.25rem 0 0 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: var(--text);
+  overflow-wrap: anywhere;
 }
 
-/* Confidence chip.
-   Deliberately NEUTRAL. Confidence describes the evidence, not the food, so it
-   must not borrow the verdict's red/amber/green language — a green
-   "Jain-friendly" card wearing a red chip reads as a contradiction rather than
-   as "friendly, thinly evidenced". The level is carried by the 3-segment meter
-   and by the words, not by hue. */
-.confidence-chip {
-  display: inline-flex;
+.finding-clean {
+  display: flex;
   align-items: center;
-  gap: 0.4rem;
-  font-size: 0.72rem;
-  font-weight: 600;
-  border-radius: var(--r-pill);
-  padding: 0.18rem 0.6rem;
-  white-space: nowrap;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
+  gap: 0.5rem;
+  font-size: 0.86rem;
   color: var(--text-2);
 }
-.confidence-chip:empty { display: none; }
+
+.findings-section .chips:empty { display: none; }
+.confidence-note-wrap:empty { display: none; }
+.confidence-note-wrap .verdict-caveat { margin-top: 0; }
+
+/* ── Full ingredient list (on demand) ──────────────────────────────────── */
+.full-list {
+  border-top: 1px solid var(--border-light);
+}
+.full-list-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px; /* WCAG tap target */
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--brand);
+  cursor: pointer;
+  list-style: none;
+}
+.full-list-toggle::-webkit-details-marker { display: none; }
+.full-list-toggle::after {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: auto;
+  margin-right: 0.25rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 0.15s;
+}
+.full-list[open] .full-list-toggle::after { transform: translateY(2px) rotate(-135deg); }
+.full-list-body {
+  background: var(--surface-2);
+  border: 1px solid var(--border-light);
+  border-radius: var(--r-sm);
+  padding: 0.75rem 0.85rem;
+  margin-bottom: 0.25rem;
+}
+.full-list-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.35rem;
+}
+.full-list-text {
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
 
 /* Strength meter: filled segments = confidence level. */
 .confidence-meter {
@@ -817,13 +955,6 @@ ul, ol { list-style: none; }
 .confidence-bar:nth-child(2) { height: 7px; }
 .confidence-bar:nth-child(3) { height: 10px; }
 .confidence-bar--on { background: currentColor; }
-
-/* Only the meter shifts tone, and only far enough to be readable at a glance —
-   the chip body stays neutral. */
-.confidence-chip--high   { color: var(--text-2); }
-.confidence-chip--medium { color: var(--text-2); }
-.confidence-chip--low    { color: var(--muted); }
-.confidence-chip--low .confidence-chip-label { font-weight: 700; }
 
 /* Static meters used in the legend. */
 .confidence-meter--static { color: var(--text-2); }
@@ -864,12 +995,6 @@ ul, ol { list-style: none; }
   padding: 1rem;
 }
 
-.unknown-guidance-heading {
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: var(--text);
-  margin-bottom: 0.45rem;
-}
 
 .unknown-guidance-lead {
   font-size: 0.88rem;
@@ -878,47 +1003,8 @@ ul, ol { list-style: none; }
   margin-bottom: 0.85rem;
 }
 
-.unknown-guidance-subhead {
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-  margin-bottom: 0.35rem;
-}
 
-.unknown-guidance-causes {
-  list-style: none;
-  margin: 0 0 0.85rem;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-}
-.unknown-guidance-causes li {
-  position: relative;
-  padding-left: 1.1rem;
-  font-size: 0.85rem;
-  line-height: 1.5;
-  color: var(--text-2);
-}
-.unknown-guidance-causes li::before {
-  content: "";
-  position: absolute;
-  left: 0.15rem;
-  top: 0.62em;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--muted-2);
-}
 
-.unknown-guidance-next {
-  font-size: 0.86rem;
-  line-height: 1.55;
-  color: var(--text-2);
-  margin-bottom: 0.85rem;
-}
 
 .unknown-guidance-actions {
   display: flex;
@@ -927,17 +1013,6 @@ ul, ol { list-style: none; }
   align-items: center;
 }
 
-/* Shown instead of the four-row ingredient breakdown when there is no
-   ingredient evidence at all. */
-.ingredient-empty {
-  font-size: 0.85rem;
-  line-height: 1.55;
-  color: var(--text-2);
-  background: var(--surface-2);
-  border: 1px dashed var(--border);
-  border-radius: var(--r-sm);
-  padding: 0.7rem 0.8rem;
-}
 
 /* Legend sub-heading for the confidence key. */
 .legend-subheading {
@@ -996,11 +1071,6 @@ ul, ol { list-style: none; }
 /* Product details */
 
 
-.product-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-}
 
 .product-name {
   font-size: 0.95rem;
@@ -1010,19 +1080,7 @@ ul, ol { list-style: none; }
   overflow-wrap: break-word;
 }
 
-.product-brand {
-  font-size: 0.88rem;
-  color: var(--text-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
-.product-barcode-info {
-  font-size: 0.8rem;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
 
 
 /* Reason chips */
@@ -1087,109 +1145,18 @@ ul, ol { list-style: none; }
   letter-spacing: 0.05em;
 }
 
-.ingredients-raw-details {
-  border: 1px solid var(--border-light);
-  border-radius: var(--r-sm);
-  overflow: hidden;
-  margin-bottom: 0.75rem;
-}
 
-.ingredients-raw-summary {
-  padding: 0.55rem 0.75rem;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--muted);
-  cursor: pointer;
-  background: var(--surface-2);
-  list-style: none;
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-.ingredients-raw-summary::-webkit-details-marker { display: none; }
-.ingredients-raw-summary::before {
-  content: "▶";
-  font-size: 0.65rem;
-  transition: transform 0.15s;
-  color: var(--muted-2);
-}
-details[open] .ingredients-raw-summary::before { transform: rotate(90deg); }
 
-.ingredients-raw-text {
-  padding: 0.65rem 0.75rem;
-  font-size: 0.82rem;
-  color: var(--text-2);
-  line-height: 1.55;
-}
 
-.ingredient-rows {
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  overflow: hidden;
-}
 
-.ingredient-group {
-  border-bottom: 1px solid var(--border-light);
-}
-.ingredient-group:last-child { border-bottom: none; }
 
-.ingredient-group-header {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.55rem 0.75rem;
-  background: var(--surface-2);
-}
 
-.ingredient-group-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: 0.75rem;
-  font-weight: 700;
-  padding: 0.2rem 0.55rem;
-  border-radius: var(--r-pill);
-  border: 1px solid transparent;
-}
 
-.badge-RED    { background: var(--red-bg);    color: var(--red);    border-color: var(--red-border); }
-.badge-ORANGE { background: var(--orange-bg); color: var(--orange); border-color: var(--orange-border); }
-.badge-YELLOW { background: var(--yellow-bg); color: var(--yellow); border-color: var(--yellow-border); }
-.badge-GREEN  { background: var(--green-bg);  color: var(--green);  border-color: var(--green-border); }
 
-.ingredient-group-count {
-  font-size: 0.78rem;
-  color: var(--muted);
-}
 
-.ingredient-items {
-  padding: 0.35rem 0;
-}
 
-.ingredient-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
-  padding: 0.4rem 0.75rem;
-  font-size: 0.85rem;
-  border-bottom: 1px solid var(--border-light);
-}
-.ingredient-item:last-child { border-bottom: none; }
 
-.ingredient-name {
-  flex: 1 1 40%;
-  min-width: 100px;
-  font-weight: 500;
-  color: var(--text);
-  word-break: break-word;
-}
 
-.ingredient-reason {
-  flex: 0 1 auto;
-  font-size: 0.78rem;
-  color: var(--muted);
-  text-align: right;
-}
 
 /* Inline disclaimer */
 .inline-disclaimer {
@@ -2582,16 +2549,6 @@ body.modal-open {
   height: 0.85rem;
   margin-bottom: 0.5rem;
 }
-.verdict-skeleton .skeleton-verdict-meta {
-  display: flex;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-}
-.verdict-skeleton .skeleton-verdict-chip {
-  width: 80px;
-  height: 20px;
-  border-radius: var(--r-pill);
-}
 .verdict-skeleton .skeleton-product-name {
   width: 55%;
   height: 1rem;
@@ -2600,6 +2557,7 @@ body.modal-open {
 .verdict-skeleton .skeleton-product-brand {
   width: 30%;
   height: 0.8rem;
+  margin-bottom: 1rem;
 }
 
 .verdict-skeleton-wrap {
@@ -2918,11 +2876,6 @@ body.modal-open {
   border-color: var(--brand);
   color: #0a1518;
 }
-[data-theme="dark"] .mode-result-chip {
-  background: var(--surface-2);
-  border-color: var(--border);
-  color: var(--muted);
-}
 
 /* Cards */
 [data-theme="dark"] .card {
@@ -2991,8 +2944,9 @@ body.modal-open {
 [data-theme="dark"] .verdict.verdict-RED    { background: var(--red-bg);    border-color: var(--red-border);    color: var(--red); }
 [data-theme="dark"] .verdict.verdict-UNKNOWN{ background: var(--gray-bg);   border-color: var(--gray-border);   color: var(--gray); }
 [data-theme="dark"] .verdict-explain { color: var(--text); }
-[data-theme="dark"] .verdict-next-step { background: var(--surface); border-color: var(--border); color: var(--text); }
-[data-theme="dark"] .verdict-next-step-title { color: var(--orange); }
+[data-theme="dark"] .verdict-icon svg { color: var(--bg); }
+[data-theme="dark"] .full-list-body { background: var(--surface-2); border-color: var(--border); }
+[data-theme="dark"] .full-list { border-top-color: var(--border); }
 [data-theme="dark"] .verdict-skeleton-wrap.verdict { background: var(--surface); }
 
 /* Primary buttons: the dark brand teal is light, so white text on it was
@@ -3011,27 +2965,9 @@ body.modal-open {
    GREEN card — making a LOW-confidence GREEN look indistinguishable from a
    HIGH-confidence one, which is the exact distinction the chip exists to draw.
    It keeps its own neutral surface in dark mode too. */
-[data-theme="dark"] .confidence-chip {
-  background: var(--surface-2);
-  border-color: var(--border);
-  color: var(--text-2);
-}
-[data-theme="dark"] .confidence-chip--low { color: var(--muted); }
 [data-theme="dark"] .confidence-bar { background: var(--border); }
 [data-theme="dark"] .confidence-bar--on { background: currentColor; }
 
-/* Ingredient rows */
-[data-theme="dark"] .ingredient-rows { border-color: var(--border); }
-[data-theme="dark"] .ingredient-group { border-bottom-color: var(--border); }
-[data-theme="dark"] .ingredient-group-header { background: var(--surface-2); }
-[data-theme="dark"] .ingredient-item { border-bottom-color: var(--border); }
-[data-theme="dark"] .ingredient-name { color: var(--text); }
-[data-theme="dark"] .ingredients-raw-details { border-color: var(--border); }
-[data-theme="dark"] .ingredients-raw-summary {
-  background: var(--surface-2);
-  color: var(--muted);
-}
-[data-theme="dark"] .ingredients-raw-text { color: var(--text-2); }
 
 /* Chips */
 [data-theme="dark"] .chip {
@@ -3498,8 +3434,10 @@ body.modal-open {
    REPORT INCORRECT CLASSIFICATION
    ============================================================ */
 .report-classification-link {
-  display: inline-block;
-  margin-top: 0.4rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px; /* WCAG tap target */
+  margin-top: 0.1rem;
   font-size: 0.8rem;
   color: var(--muted);
   text-decoration: underline;
@@ -3755,30 +3693,7 @@ body.modal-open {
 .notice .btn-primary { color: #fff; }
 [data-theme="dark"] .notice .btn-primary { color: #0a1518; }
 
-/* ORANGE "what to do next" box on the verdict card */
-.verdict-next-step {
-  margin-top: 0.75rem;
-  padding: 0.65rem 0.8rem;
-  border-radius: var(--r-sm);
-  background: var(--surface);
-  border: 1px solid var(--orange-border);
-  color: var(--text);
-  font-size: 0.86rem;
-  line-height: 1.5;
-}
-.verdict-next-step p { margin: 0 0 0.3rem; }
-.verdict-next-step p:last-child { margin-bottom: 0; }
-.verdict-next-step-title {
-  font-weight: 700;
-  color: var(--orange);
-}
 
-/* Barcode line on the result */
-.product-barcode-info {
-  font-size: 0.8rem;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
 
 /* Sign-in sheet: unticked weekly-digest opt-in */
 .auth-digest-optin {

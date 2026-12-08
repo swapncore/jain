@@ -1,12 +1,13 @@
 /**
- * verdict.js — Verdict fetching, result card rendering, ingredient display,
- * and reason chips rendering.
+ * verdict.js — Verdict fetching and the answer-first result card (answer,
+ * what we found, full label on demand). The card's words live in
+ * verdictcopy.js, shared with the iOS app.
  */
 
 import { show, hide, toggle, setLoading, clearMessage, showMessage, showFreeScanBanner } from "./ui.js";
 import { fetchWithTimeout, getApiBase, getClientId, reportClientEvent, REQUEST_TIMEOUT_MS, ENDPOINTS } from "./api.js";
 import { getActiveProfile, PROFILES } from "./profile.js";
-import { STATUS_META, INGREDIENT_GROUP_META, REASON_LABELS, MESSAGES, VERDICT_FAILSAFE_MS } from "./config.js";
+import { STATUS_META, REASON_LABELS, MESSAGES, VERDICT_FAILSAFE_MS } from "./config.js";
 import { normalizeBarcode, pickLookupBarcode, isValidBarcode as isValidBarcodeUtil } from "../barcode.js";
 // Anonymous free-scan accounting — DOM-free policy module, unit-tested.
 import {
@@ -14,10 +15,12 @@ import {
   isFreeScanExhausted, readServerScansRemaining, recordServerLookup,
   setFreeScanCount, getFreeScanCount, freeScansRemaining,
 } from "./freescan.js";
+import { verdictCaveat, hasIngredientEvidence } from "./confidence.js";
+// The words on the card: shared wording with the iOS VerdictCard.
 import {
-  getConfidenceMeta, verdictCaveat, hasIngredientEvidence, UNKNOWN_CAUSES,
-} from "./confidence.js";
-import { describeManualBarcode } from "./manualhelp.js";
+  buildSummary, buildSpokenVerdict, findingGroups, cleanLine, profileLabelFor, NEXT_STEP_UNCLEAR,
+} from "./verdictcopy.js";
+import { describeManualBarcode, hasWrongCheckDigit } from "./manualhelp.js";
 import { showCommunitySection, hideCommunitySection } from "./community.js";
 import { fetchAndRenderAlternatives, hideAlternatives } from "./alternatives.js";
 import { historyPush } from "./history.js";
@@ -66,7 +69,13 @@ export function initVerdict({ state, openAuthModal, renderHistory, onNeedConsent
   _openAuthModalFn = openAuthModal;
   _renderHistoryFn = renderHistory;
   _onNeedConsentFn = onNeedConsent || null;
+  // The static answer-card markup from index.html, captured before anything
+  // renders into it, so it can be put back after the loading skeleton.
+  const card = document.getElementById("verdictCard");
+  if (card && !_verdictCardTemplate) _verdictCardTemplate = card.innerHTML;
 }
+
+let _verdictCardTemplate = "";
 
 export function clearVerdictCache() {
   _verdictCache.clear();
@@ -105,6 +114,25 @@ export function isManualValid() {
   return isValidBarcodeUtil(input?.value);
 }
 
+// The typed code most recently refused for a wrong check digit. The friendly
+// message stays up (through blur, re-renders) until the digits change.
+let _rejectedManualCode = "";
+
+/**
+ * Called on submit of the typed-barcode form. When the check digit is wrong,
+ * show the friendly inline message instead of looking the number up and
+ * return true; otherwise return false and let the lookup proceed.
+ */
+export function rejectIfWrongCheckDigit() {
+  const manualInput = document.getElementById("manualBarcode");
+  const cleaned = normalizeBarcode(manualInput?.value).cleaned;
+  if (!hasWrongCheckDigit(cleaned)) return false;
+  _rejectedManualCode = cleaned;
+  updateManualState();
+  manualInput?.focus();
+  return true;
+}
+
 export function updateManualState() {
   const manualInput = document.getElementById("manualBarcode");
   const manualHelp = document.getElementById("manualHelp");
@@ -119,11 +147,15 @@ export function updateManualState() {
   // copy could say "13 digits \u2713 (invalid check digit)" next to a dead
   // button).
   const valid = isManualValid();
-  const { text, isError } = describeManualBarcode(raw, result, valid);
+  if (_rejectedManualCode && result.cleaned !== _rejectedManualCode) _rejectedManualCode = "";
+  const { text, isError } = describeManualBarcode(raw, result, valid, {
+    rejected: !!_rejectedManualCode,
+  });
 
   manualHelp.textContent = text;
   manualHelp.classList.toggle("field-help-error", isError);
-  manualHelp.classList.toggle("field-help-ok", valid);
+  // Green only for "looks good": never for a wrong check digit.
+  manualHelp.classList.toggle("field-help-ok", valid && !isError && !hasWrongCheckDigit(result.cleaned));
   manualInput.setAttribute("aria-invalid", isError ? "true" : "false");
   if (checkBtn) checkBtn.disabled = !valid || _state.inFlight;
 
@@ -153,7 +185,6 @@ function startFailsafe(reqId) {
 function showVerdictSkeleton() {
   const resultSection = document.getElementById("resultSection");
   const verdictCard = document.getElementById("verdictCard");
-  const productDetails = document.getElementById("productDetails");
   const ingredientSection = document.getElementById("ingredientSection");
   const notFoundState = document.getElementById("notFoundState");
   const reasonChips = document.getElementById("reasonChips");
@@ -163,19 +194,17 @@ function showVerdictSkeleton() {
   verdictCard.className = "verdict verdict-skeleton-wrap";
   verdictCard.innerHTML = `
     <div class="verdict-skeleton">
-      <div class="skeleton skeleton-verdict-badge"></div>
-      <div class="skeleton skeleton-verdict-explain"></div>
-      <div class="skeleton-verdict-meta">
-        <span class="skeleton skeleton-verdict-chip"></span>
-        <span class="skeleton skeleton-verdict-chip"></span>
-      </div>
       <div class="skeleton skeleton-product-name"></div>
       <div class="skeleton skeleton-product-brand"></div>
+      <div class="skeleton skeleton-verdict-badge"></div>
+      <div class="skeleton skeleton-verdict-explain"></div>
     </div>
   `;
-  hide(productDetails);
   hide(ingredientSection);
   hide(notFoundState);
+  hide(document.getElementById("ingredientRawDetails"));
+  hide(document.getElementById("unknownGuidance"));
+  document.getElementById("verdictNotes")?.replaceChildren();
   reasonChips.innerHTML = "";
   hideCommunitySection();
   hideAlternatives();
@@ -187,40 +216,8 @@ function showVerdictSkeleton() {
 function restoreVerdictCard() {
   const verdictCard = document.getElementById("verdictCard");
   verdictCard.className = "verdict verdict-UNKNOWN";
-  verdictCard.innerHTML = "";
-
-  const badge = document.createElement("div");
-  badge.className = "verdict-badge";
-  badge.id = "verdictBadge";
-  const icon = document.createElement("span");
-  icon.id = "verdictIcon";
-  icon.className = "verdict-icon";
-  icon.setAttribute("aria-hidden", "true");
-  const label = document.createElement("span");
-  label.id = "statusLabel";
-  label.className = "verdict-label";
-  badge.appendChild(icon);
-  badge.appendChild(label);
-
-  const explain = document.createElement("p");
-  explain.id = "explainText";
-  explain.className = "verdict-explain";
-
-  const metaRow = document.createElement("div");
-  metaRow.className = "verdict-meta-row";
-  const conf = document.createElement("span");
-  conf.id = "confidenceText";
-  conf.className = "confidence-chip";
-  const modeChip = document.createElement("span");
-  modeChip.id = "modeChip";
-  modeChip.className = "mode-result-chip";
-  modeChip.title = "Strictness mode used for this scan";
-  metaRow.appendChild(conf);
-  metaRow.appendChild(modeChip);
-
-  verdictCard.appendChild(badge);
-  verdictCard.appendChild(explain);
-  verdictCard.appendChild(metaRow);
+  // Trusted static markup captured from index.html in initVerdict().
+  verdictCard.innerHTML = _verdictCardTemplate;
 }
 
 // ── Evidence quality: confidence chip, caveat, UNKNOWN guidance ─────────────
@@ -246,53 +243,11 @@ function makeIcon(paths, size = 14) {
 }
 
 /**
- * Render the confidence chip as an evidence-strength meter plus a label.
- *
- * The meter carries the level; the chip stays visually neutral. Colouring this
- * chip red/amber/green would put a second traffic light next to the verdict's
- * own, and a green "Jain-friendly" card wearing a red chip reads as a
- * contradiction instead of as "friendly, thinly evidenced".
+ * The evidence caveat (no ingredient list / medium or low confidence) under
+ * the findings. HIGH confidence says nothing. Returns the element, if any.
  */
-function renderConfidenceChip(el, rawConfidence) {
-  if (!el) return;
-  el.replaceChildren();
-  const meta = getConfidenceMeta(rawConfidence);
-  if (!meta) {
-    // Nothing stated by the server. Say nothing rather than invent a level.
-    el.className = "confidence-chip";
-    el.removeAttribute("title");
-    return;
-  }
-
-  el.className = `confidence-chip confidence-chip--${meta.key.toLowerCase()}`;
-  el.title = meta.detail;
-
-  const meter = document.createElement("span");
-  meter.className = "confidence-meter";
-  meter.setAttribute("aria-hidden", "true");
-  for (let i = 1; i <= 3; i++) {
-    const bar = document.createElement("span");
-    bar.className = i <= meta.level ? "confidence-bar confidence-bar--on" : "confidence-bar";
-    meter.appendChild(bar);
-  }
-
-  const label = document.createElement("span");
-  label.className = "confidence-chip-label";
-  label.textContent = meta.label;
-
-  // Screen readers get the explanation, not just the level name.
-  const sr = document.createElement("span");
-  sr.className = "sr-only";
-  sr.textContent = `: ${meta.detail}`;
-
-  el.append(meter, label, sr);
-}
-
-/**
- * Show or clear the evidence caveat under the verdict badge.
- * Returns the element it created, if any.
- */
-function renderVerdictCaveat(verdictCard, status, data) {
+function renderVerdictCaveat(container, status, data) {
+  if (!container) return null;
   const caveat = verdictCaveat(status, data);
   if (!caveat) return null;
 
@@ -310,95 +265,94 @@ function renderVerdictCaveat(verdictCard, status, data) {
   const text = document.createElement("span");
   text.textContent = caveat.text;
   box.appendChild(text);
-  verdictCard.appendChild(box);
+  container.appendChild(box);
   return box;
 }
 
 /**
- * The UNKNOWN panel: a first-class, explained outcome.
- *
- * UNKNOWN is not an error and not a near-miss of a verdict — it is the honest
- * answer when the evidence will not support one. It therefore gets the same
- * structural weight as any other result: what it means, why it happened, and
- * what the user can do next.
+ * The UNKNOWN panel: a first-class, explained outcome with the one action
+ * that helps (add the ingredient list from the label). Not an error.
  */
 function renderUnknownGuidance(show_) {
-  const panel = document.getElementById("unknownGuidance");
-  if (!panel) return;
-  if (!show_) { hide(panel); return; }
-
-  const list = document.getElementById("unknownCauses");
-  if (list && !list.childElementCount) {
-    UNKNOWN_CAUSES.forEach(cause => {
-      const li = document.createElement("li");
-      li.textContent = cause;
-      list.appendChild(li);
-    });
-  }
-  show(panel);
+  toggle(document.getElementById("unknownGuidance"), !!show_);
 }
 
 // ── Result rendering ────────────────────────────────────────────────────────
 
-function renderIngredientRows(categories) {
-  const ingredientRows = document.getElementById("ingredientRows");
-  ingredientRows.innerHTML = "";
-  const order = ["RED", "ORANGE", "YELLOW", "GREEN"];
+/**
+ * "What we found": the concerning ingredient groups (tidied, de-duplicated),
+ * then a count of the clean ones. Older saved results that hold reason codes
+ * but no per-ingredient breakdown fall back to reason chips under "Why".
+ * Returns true when anything was drawn.
+ */
+function renderFindings(data, profileId, status) {
+  const heading = document.getElementById("ingredients-heading");
+  const rows = document.getElementById("ingredientRows");
+  const reasonChips = document.getElementById("reasonChips");
+  rows.replaceChildren();
+  reasonChips.replaceChildren();
 
-  order.forEach(level => {
-    const rawItems = Array.isArray(categories?.[level]) ? categories[level] : [];
-    const meta = INGREDIENT_GROUP_META[level];
+  const { groups, cleanCount } = findingGroups(data, profileId);
+  const hasCategories = !!(data?.ingredient_categories && typeof data.ingredient_categories === "object");
+  const reasons = (Array.isArray(data?.reasons) ? data.reasons : []).filter(r => r != null);
 
-    const seenClean = new Set();
-    // Strip stray split artifacts (whitespace, commas, semicolons) but KEEP
-    // parentheses — the API returns balanced parens like "colour (caramel e150d)".
-    const items = rawItems.filter(n => n != null).map(n => String(n).replace(/^[\s,;]+|[\s,;]+$/g, "").trim()).filter(n => {
-      if (!n || seenClean.has(n)) return false;
-      seenClean.add(n);
-      return true;
-    });
+  const cleanRow = (text) => {
+    const p = document.createElement("p");
+    p.className = "finding-clean";
+    const dot = document.createElement("span");
+    dot.className = "finding-dot finding-dot--GREEN";
+    dot.setAttribute("aria-hidden", "true");
+    p.append(dot, document.createTextNode(text));
+    return p;
+  };
 
-    const group = document.createElement("div");
-    group.className = "ingredient-group";
-    group.setAttribute("role", "listitem");
-
-    const header = document.createElement("div");
-    header.className = "ingredient-group-header";
-
-    const badge = document.createElement("span");
-    badge.className = `ingredient-group-badge badge-${level}`;
-    badge.textContent = meta.label;
-    badge.setAttribute("aria-label", `${meta.label}: ${items.length} ingredient${items.length === 1 ? "" : "s"}`);
-
-    const count = document.createElement("span");
-    count.className = "ingredient-group-count";
-    count.textContent = items.length > 0 ? `${items.length} found` : "None";
-
-    header.appendChild(badge);
-    header.appendChild(count);
-    group.appendChild(header);
-
-    if (items.length > 0) {
-      const itemsEl = document.createElement("div");
-      itemsEl.className = "ingredient-items";
-      items.forEach(name => {
-        const row = document.createElement("div");
-        row.className = "ingredient-item";
-        const nameEl = document.createElement("span");
-        nameEl.className = "ingredient-name";
-        nameEl.textContent = sanitizeText(name);
-        const reasonEl = document.createElement("span");
-        reasonEl.className = "ingredient-reason";
-        reasonEl.textContent = meta.reason;
-        row.appendChild(nameEl);
-        row.appendChild(reasonEl);
-        itemsEl.appendChild(row);
+  if (groups.length) {
+    heading.textContent = "What we found";
+    show(heading);
+    groups.forEach(g => {
+      const group = document.createElement("div");
+      group.className = `finding-group finding-group--${g.level}`;
+      const title = document.createElement("p");
+      title.className = "finding-title";
+      const dot = document.createElement("span");
+      dot.className = `finding-dot finding-dot--${g.level}`;
+      dot.setAttribute("aria-hidden", "true");
+      title.append(dot, document.createTextNode(g.title));
+      const list = document.createElement("ul");
+      list.className = "finding-items";
+      list.setAttribute("aria-label", g.title);
+      g.items.forEach(name => {
+        const li = document.createElement("li");
+        li.textContent = name;
+        list.appendChild(li);
       });
-      group.appendChild(itemsEl);
-    }
+      group.append(title, list);
+      rows.appendChild(group);
+    });
+    if (cleanCount > 0) rows.appendChild(cleanRow(cleanLine(cleanCount, true)));
+    return true;
+  }
 
-    ingredientRows.appendChild(group);
-  });
+  if (!hasCategories && reasons.length) {
+    heading.textContent = "Why";
+    show(heading);
+    reasons.forEach(r => {
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      chip.setAttribute("role", "listitem");
+      chip.textContent = REASON_LABELS[r] || String(r).replace(/_/g, " ").toLowerCase()
+        .replace(/\b\w/g, c => c.toUpperCase());
+      reasonChips.appendChild(chip);
+    });
+    return true;
+  }
+
+  hide(heading);
+  if (status === "GREEN" && cleanCount > 0) {
+    rows.appendChild(cleanRow(cleanLine(cleanCount, false)));
+    return true;
+  }
+  return false;
 }
 
 // ── Small helpers ───────────────────────────────────────────────────────────
@@ -448,7 +402,6 @@ export function hideResult() {
   const reasonChips = document.getElementById("reasonChips");
   const savedNote = document.getElementById("savedNote");
   const dataSourceBadge = document.getElementById("dataSourceBadge");
-  const barcodeInfo = document.getElementById("barcodeInfo");
 
   hide(resultSection);
   hide(notFoundState);
@@ -457,18 +410,22 @@ export function hideResult() {
   hide(shareBtn);
   hide(dataSourceBadge);
   hide(document.getElementById("unknownGuidance"));
-  hide(document.getElementById("ingredientEmpty"));
-  document.getElementById("verdictCard")
-    ?.querySelectorAll(".verdict-caveat, .verdict-next-step")
-    .forEach(el => el.remove());
+  const rawDetails = document.getElementById("ingredientRawDetails");
+  hide(rawDetails);
+  if (rawDetails) rawDetails.open = false;
+  document.getElementById("verdictNotes")?.replaceChildren();
+  document.getElementById("confidenceNote")?.replaceChildren();
+  document.getElementById("summaryMore")?.replaceChildren();
+  document.getElementById("ingredientRows")?.replaceChildren();
   if (dataSourceBadge) dataSourceBadge.textContent = "";
-  if (barcodeInfo) barcodeInfo.textContent = "";
+  const metaLine = document.getElementById("productMetaText");
+  if (metaLine) metaLine.textContent = "";
   hideCommunitySection();
   hideAlternatives();
   Favorites.hideButton();
   Monetization.hide();
-  reasonChips.replaceChildren();
-  savedNote.textContent = "";
+  reasonChips?.replaceChildren();
+  if (savedNote) savedNote.textContent = "";
   _state.currentBarcode = "";
   _state.displayedSource = "";
   _state.displayedProfile = "";
@@ -596,44 +553,18 @@ export function displayVerdictData(data, barcode, opts = {}) {
   _state.inFlight = false;
 }
 
-/**
- * ORANGE means "we read the ingredients and some have an unclear source". Tell
- * the reader WHICH ones and what to do, instead of leaving them at a shrug.
- */
-function renderNextStep(verdictCard, status, data) {
-  verdictCard.querySelector(".verdict-next-step")?.remove();
-  if (status !== "ORANGE") return;
-
-  const raw = Array.isArray(data?.ingredient_categories?.ORANGE) ? data.ingredient_categories.ORANGE : [];
-  const names = [...new Set(
-    raw.map(n => sanitizeText(String(n ?? "")).replace(/^[\s,;]+|[\s,;]+$/g, "").trim()).filter(Boolean)
-  )];
-
-  const box = document.createElement("div");
-  box.className = "verdict-next-step";
-  box.setAttribute("role", "note");
-
-  const title = document.createElement("p");
-  title.className = "verdict-next-step-title";
-  title.textContent = "What to do next";
-  box.appendChild(title);
-
-  const what = document.createElement("p");
-  if (names.length) {
-    const shown = names.slice(0, 4);
-    const more = names.length - shown.length;
-    const list = shown.join(", ") + (more > 0 ? ` and ${more} more` : "");
-    what.textContent = `Not clear if plant or animal: ${list}. The pack doesn't say where ${names.length === 1 ? "it comes" : "these come"} from.`;
-  } else {
-    what.textContent = "Some ingredients could come from plants or animals, and the pack doesn't say which.";
-  }
-  box.appendChild(what);
-
-  const todo = document.createElement("p");
-  todo.textContent = "To be sure, look for a vegetarian, vegan or Jain mark on the pack, or ask the maker.";
-  box.appendChild(todo);
-
-  verdictCard.appendChild(box);
+/** The answer's extra lines: second summary sentence, then the ORANGE next step. */
+function renderSummaryMore(lines, status) {
+  const box = document.getElementById("summaryMore");
+  if (!box) return;
+  box.replaceChildren();
+  const all = [...lines];
+  if (status === "ORANGE") all.push(NEXT_STEP_UNCLEAR);
+  all.forEach(line => {
+    const p = document.createElement("p");
+    p.textContent = line;
+    box.appendChild(p);
+  });
 }
 
 export function renderResult(data, opts = {}) {
@@ -668,39 +599,42 @@ export function renderResult(data, opts = {}) {
   const verdictIcon = document.getElementById("verdictIcon");
   const statusLabel = document.getElementById("statusLabel");
   const explainText = document.getElementById("explainText");
-  const confidenceText = document.getElementById("confidenceText");
   const modeChip = document.getElementById("modeChip");
   const productDetails = document.getElementById("productDetails");
   const productNameText = document.getElementById("productNameText");
-  const brandText = document.getElementById("brandText");
-  const barcodeInfo = document.getElementById("barcodeInfo");
-  const reasonChips = document.getElementById("reasonChips");
+  const productMetaText = document.getElementById("productMetaText");
   const savedNote = document.getElementById("savedNote");
   const shareBtn = document.getElementById("shareBtn");
   const ingredientSection = document.getElementById("ingredientSection");
   const ingredientsText = document.getElementById("ingredientsText");
+  const ingredientRaw = document.getElementById("ingredientRawDetails");
+  const verdictNotes = document.getElementById("verdictNotes");
+  const confidenceNoteEl = document.getElementById("confidenceNote");
 
   show(resultSection);
   scrollVerdictIntoView();
   verdictCard.className = `verdict verdict-${status}`;
   verdictCard.removeAttribute("aria-label");
-  verdictIcon.innerHTML = meta.icon;
-  statusLabel.textContent = meta.label;
-  explainText.textContent = sanitizeText(data.explain) || "No explanation available.";
 
-  // Confidence: evidence quality, shown in its own visual language so it never
-  // competes with the verdict's colour. GREEN is no longer always HIGH.
-  renderConfidenceChip(confidenceText, data.confidence);
+  // ── 1. Answer: product, status word, one plain sentence ──────────────────
+  show(productDetails);
+  productNameText.textContent = sanitizeText(data.product_name) || "Unnamed product";
+  productMetaText.textContent = [sanitizeText(data.brand), barcode].filter(Boolean).join(" · ");
+
+  verdictIcon.innerHTML = meta.icon; // hardcoded SVG from config.js
+  statusLabel.textContent = meta.label;
+  const mode = profileLabelFor(profileId);
+  modeChip.textContent = mode ? `${mode} mode` : "";
+
+  const summary = buildSummary(data, profileId);
+  explainText.textContent = summary[0] || "";
+  renderSummaryMore(summary.slice(1), status);
 
   const hasEvidence = hasIngredientEvidence(data);
-  verdictCard.querySelector(".confidence-warning-banner")?.remove();
-  verdictCard.querySelectorAll(".verdict-caveat").forEach(el => el.remove());
 
   if (source === "saved") {
     // A Recent-scans entry shown because we could not check again (offline
-    // or out of free scans). Say so, with its date. Older saved entries hold
-    // no ingredient list: that is NOT "this product has no ingredient data",
-    // so the no-evidence caveat must not fire for them.
+    // or out of free scans). Say so, with its date.
     const box = document.createElement("div");
     box.className = "verdict-caveat verdict-caveat--info";
     box.setAttribute("role", "note");
@@ -712,44 +646,27 @@ export function renderResult(data, opts = {}) {
       : "You're offline, so we couldn't check it again.";
     t.textContent = `Saved result${when ? ` from ${when}` : ""}. ${why} It may be out of date.`;
     box.appendChild(t);
-    verdictCard.appendChild(box);
-    if (hasEvidence) renderVerdictCaveat(verdictCard, status, data);
-  } else {
-    // Evidence caveat (thin data / low or medium confidence).
-    renderVerdictCaveat(verdictCard, status, data);
+    verdictNotes.appendChild(box);
   }
 
-  renderNextStep(verdictCard, status, data);
+  // ── 2. Findings ───────────────────────────────────────────────────────────
+  // An older saved entry holds no ingredient list: that is NOT "this product
+  // has no ingredient data", so the no-evidence caveat must not fire for it.
+  // Its reason codes still show, as chips under "Why".
+  const savedWithoutList = source === "saved" && !hasEvidence;
+  const drewFindings = renderFindings(data, profileId, status);
+  // Confidence is shown only when it is MEDIUM or LOW (or there was no list).
+  const caveat = savedWithoutList ? null : renderVerdictCaveat(confidenceNoteEl, status, data);
+  toggle(ingredientSection, drewFindings || !!caveat);
 
   // UNKNOWN gets a dedicated explanation panel, not an error message.
   renderUnknownGuidance(status === "UNKNOWN");
 
-  // Mode chip: the mode this verdict was actually computed for.
-  if (modeChip) {
-    const label = profileLabel(profileId);
-    modeChip.textContent = label ? `${label} mode` : "";
-  }
-
-  // Product metadata
-  if (data.product_name || data.brand || barcode) {
-    show(productDetails);
-    productNameText.textContent = sanitizeText(data.product_name) || "Product name unknown";
-    brandText.textContent = data.brand ? `Brand: ${sanitizeText(data.brand)}` : "";
-    barcodeInfo.textContent = barcode ? `Barcode ${barcode}` : "";
-  }
-
-  // Reason chips
-  const reasons = Array.isArray(data.reasons) ? data.reasons : [];
-  reasonChips.replaceChildren();
-  reasons.filter(r => r != null).forEach(r => {
-    const chip = document.createElement("span");
-    chip.className = "chip";
-    chip.setAttribute("role", "listitem");
-    chip.textContent = REASON_LABELS[r] || String(r).replace(/_/g, " ").toLowerCase()
-      .replace(/\b\w/g, c => c.toUpperCase());
-    chip.setAttribute("title", r);
-    reasonChips.appendChild(chip);
-  });
+  // ── 3. Detail: the label as printed, behind a toggle ─────────────────────
+  const rawText = sanitizeText(data.ingredients_text);
+  ingredientsText.textContent = rawText;
+  ingredientRaw.open = false;
+  toggle(ingredientRaw, rawText !== "");
 
   // Data source provenance badge (community-submitted vs curated).
   // Curated products show no badge. Built via textContent (never innerHTML).
@@ -823,46 +740,16 @@ export function renderResult(data, opts = {}) {
     show(shareBtn);
   }
 
-  // Ingredients.
-  //
-  // With no evidence at all, the four-row breakdown renders as
-  // "Animal-derived: None / Uncertain: None / ..." which looks exactly like a
-  // completed check that found nothing wrong. Nothing was checked. Say so.
-  const ingredientRaw = document.getElementById("ingredientRawDetails");
-  const ingredientRowsEl = document.getElementById("ingredientRows");
-  const ingredientEmpty = document.getElementById("ingredientEmpty");
-
-  if (source === "saved" && !hasEvidence) {
-    // We simply didn't keep the list for this older saved entry.
-    hide(ingredientSection);
-  } else if (hasEvidence) {
-    show(ingredientSection);
-    ingredientsText.textContent = sanitizeText(data.ingredients_text) || "Ingredient text not available.";
-    toggle(ingredientRaw, String(data.ingredients_text ?? "").trim() !== "");
-    show(ingredientRowsEl);
-    hide(ingredientEmpty);
-    renderIngredientRows(data.ingredient_categories);
-  } else {
-    show(ingredientSection);
-    ingredientsText.textContent = "";
-    hide(ingredientRaw);
-    hide(ingredientRowsEl);
-    if (ingredientRowsEl) ingredientRowsEl.replaceChildren();
-    show(ingredientEmpty);
-  }
-
   presentOutcome();
   // NOTE: free scans are NOT counted here. Rendering is also how cached
   // history entries and community submissions reach the screen; only a real
   // server lookup in fetchVerdict() counts (see countFreeScan).
 
-  const conf = getConfidenceMeta(data.confidence);
-  announce([
-    `Result: ${meta.label}.`,
-    data.product_name ? `${sanitizeText(data.product_name)}.` : "",
-    conf ? `${conf.label}.` : "",
-    source === "saved" ? "Saved result, may be out of date." : "",
-  ].filter(Boolean).join(" "));
+  // One spoken sentence: product, status, the same summary the eye reads.
+  announce(
+    buildSpokenVerdict(data, profileId, meta.label) +
+    (source === "saved" ? " Saved result, may be out of date." : "")
+  );
 }
 
 export function renderNotFound(barcode) {
@@ -880,9 +767,6 @@ export function renderNotFound(barcode) {
   const verdictIcon = document.getElementById("verdictIcon");
   const statusLabel = document.getElementById("statusLabel");
   const explainText = document.getElementById("explainText");
-  const productDetails = document.getElementById("productDetails");
-  const productNameText = document.getElementById("productNameText");
-  const brandText = document.getElementById("brandText");
   const notFoundState = document.getElementById("notFoundState");
   const missingBarcode = document.getElementById("missingBarcode");
 
@@ -897,14 +781,12 @@ export function renderNotFound(barcode) {
   statusLabel.textContent = "Product not found";
   explainText.textContent = barcode ? `Barcode ${barcode}` : "";
 
-  // Nothing is known about the product, so the (empty) product-detail block is
-  // left hidden rather than shown as three blank lines.
-  hide(productDetails);
-  productNameText.textContent = "";
-  brandText.textContent = "";
+  // Nothing is known about the product, so the product block stays hidden
+  // rather than showing blank lines.
+  hide(document.getElementById("productDetails"));
+  document.getElementById("productNameText").textContent = "";
   const modeChipEl = document.getElementById("modeChip");
   if (modeChipEl) modeChipEl.textContent = "";
-  renderConfidenceChip(document.getElementById("confidenceText"), null);
   renderUnknownGuidance(false);
 
   show(notFoundState);

@@ -6,13 +6,42 @@
  * can never contradict each other.
  */
 
+import { validateChecksum, validateEan8Checksum } from "../barcode.js";
+
+/** Shown instead of a lookup when a typed code fails its check digit. */
+export const WRONG_CHECK_DIGIT_MSG =
+  "That number doesn't look like a complete barcode. Check the digits and try again.";
+
+/**
+ * True when a typed EAN-13 / UPC-A / EAN-8 has a check digit that does not
+ * match its other digits: almost always a typo or a digit left off, and
+ * looking it up can only return the wrong product or a confusing not-found.
+ *
+ * 8 digits are ambiguous (EAN-8 or compressed UPC-E, with different check
+ * rules), so they count as wrong only when NEITHER reading passes. 11-digit
+ * legacy codes carry no check digit we can trust and are never flagged here.
+ */
+export function hasWrongCheckDigit(raw) {
+  const digits = String(raw ?? "").replace(/\D/g, "");
+  if (digits.length === 8) {
+    return validateEan8Checksum(digits) !== true && validateChecksum(digits) !== true;
+  }
+  if (digits.length === 12 || digits.length === 13) {
+    return validateChecksum(digits) === false;
+  }
+  return false;
+}
+
 /**
  * @param {string} raw        what the user typed (before cleaning)
  * @param {object} result     normalizeBarcode(raw)
  * @param {boolean} valid     isValidBarcode(raw): the Check-button rule
+ * @param {object} [opts]
+ * @param {boolean} [opts.rejected] this exact code was just submitted and
+ *        failed its check digit: keep saying so until the user edits it.
  * @returns {{text: string, isError: boolean}}
  */
-export function describeManualBarcode(raw, result, valid) {
+export function describeManualBarcode(raw, result, valid, { rejected = false } = {}) {
   const cleaned = result?.cleaned || "";
   const len = cleaned.length;
   const hadNonNumeric = (raw || "").length > 0 && raw !== cleaned;
@@ -23,12 +52,12 @@ export function describeManualBarcode(raw, result, valid) {
   }
 
   if (valid) {
-    if (result?.checksumValid === false && len !== 8) {
-      // Still looked up (the server may hold it), but warn gently.
-      return {
-        text: `${prefix}${len}-digit barcode. Please double-check the number: it may have a typo.`,
-        isError: false,
-      };
+    if (rejected) return { text: WRONG_CHECK_DIGIT_MSG, isError: true };
+    if (hasWrongCheckDigit(cleaned)) {
+      // Neutral while typing: a 12-digit prefix of a real 13-digit code
+      // usually fails the check too, so an error here would flash at nearly
+      // everyone mid-number. The friendly message appears on Check instead.
+      return { text: `${prefix}${len} digits.`, isError: false };
     }
     return { text: `${prefix}${len}-digit barcode, looks good.`, isError: false };
   }

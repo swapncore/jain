@@ -27,7 +27,9 @@
 // verdict/app/consent/profile modules, index.html and style.css). HTML is now
 // network-first, and precache bypasses the HTTP cache ({cache: "reload"}) so a
 // new worker can never precache a stale copy from the browser's HTTP cache.
-const CACHE_NAME = "jaini-v13";
+// v14: answer-first result card (new src/verdictcopy.js; changed verdict,
+// confidence, manualhelp modules, app.js, index.html markup and style.css).
+const CACHE_NAME = "jaini-v14";
 const CACHE_API = "jaini-api-v2";
 const MAX_API_ENTRIES = 100;
 
@@ -70,6 +72,7 @@ const APP_SHELL = [
   "/src/submission.js",
   "/src/freescan.js",
   "/src/manualhelp.js",
+  "/src/verdictcopy.js",
   "/lib/history.js",
   "/lib/share.js",
   "/lib/statuslabel.js",
