@@ -41,7 +41,8 @@
 // asset, so returning users must move off v15 or they run old JS against the
 // new markup.
 // v17: reload once when a new worker takes over (lib/sw-reload.js).
-const CACHE_NAME = "jaini-v17";
+// v18: that reload returns to the link the visitor opened.
+const CACHE_NAME = "jaini-v18";
 const CACHE_API = "jaini-api-v2";
 const MAX_API_ENTRIES = 100;
 
