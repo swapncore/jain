@@ -4102,4 +4102,8 @@ body.modal-open {
    the catalogue at phone width). */
 .alt-name { -webkit-line-clamp: 3; line-clamp: 3; }
 .demo-chip { min-height: 44px; }
-.header-nav .nav-link { display: inline-flex; align-items: center; min-height: 44px; }
+/* Desktop header links: 44px tall. (On a phone the app page hides them and
+   shows the same links as pills in the footer.) */
+@media (min-width: 601px) {
+  .header-nav .nav-link { display: inline-flex; align-items: center; min-height: 44px; }
+}
