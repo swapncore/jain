@@ -4034,3 +4034,57 @@ body.modal-open {
   .header-nav.legal-nav > .nav-link { display: inline-flex; }
   .header-nav.legal-nav { gap: 0 0.9rem; justify-content: flex-end; }
 }
+.hiw-table tbody th {
+  text-align: left;
+  font-weight: 500;
+  background: transparent;
+  border: 1px solid var(--border-light);
+  color: var(--text);
+  vertical-align: top;
+  line-height: 1.5;
+}
+.hiw-table tr:nth-child(even) th { background: var(--surface-2); }
+/* The label used to follow a sub-line; it now follows the heading directly. */
+.scan-card > .card-heading { margin-bottom: 0.75rem; }
+@media (max-width: 600px) {
+  /* Footer links are pills on a phone (the header links are hidden there).
+     "Privacy choices" is a button and was the one plain-text item among them. */
+  .footer-nav { gap: 0.4rem 0.5rem; }
+  .footer-link--btn {
+    font-size: 0.85rem;
+    padding: 0.4rem 0.85rem;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--r-pill);
+  }
+  .footer-link,
+  .footer-link--btn { font-size: 0.85rem; }
+  .footer-link:hover, .footer-link:focus-visible,
+  .footer-link--btn:hover, .footer-link--btn:focus-visible { text-decoration: none; border-color: var(--brand); }
+  .footer-copy .footer-link {
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    font-size: inherit;
+  }
+}
+/* The mode comparison: three mode columns that fit a phone without scrolling. */
+.modes-table { table-layout: fixed; }
+.modes-table th:first-child { width: 34%; }
+@media (max-width: 600px) {
+  .modes-table { font-size: 0.78rem; }
+  .modes-table th, .modes-table td { padding: 0.45rem 0.3rem; overflow-wrap: anywhere; }
+  .modes-table .cell-ok, .modes-table .cell-restricted, .modes-table .cell-no { white-space: normal; }
+}
+.modes-table th:first-child { width: 30%; }
+@media (max-width: 600px) {
+  .modes-table thead th { font-size: 0.74rem; padding-left: 0.25rem; padding-right: 0.25rem; overflow-wrap: normal; }
+}
+[data-theme="dark"] .hiw-table td.cell-ok { color: var(--green); }
+[data-theme="dark"] .hiw-table td.cell-restricted { color: var(--yellow); }
+[data-theme="dark"] .hiw-table td.cell-no { color: var(--red); }
+[data-theme="dark"] .hiw-table tbody th { color: var(--text); border-color: var(--border); }
+[data-theme="dark"] .hiw-table tbody th { background: transparent; }
+[data-theme="dark"] .hiw-table tr:nth-child(even) th { background: var(--surface-2); }
+.skip-link { min-height: 44px; display: inline-flex; align-items: center; }

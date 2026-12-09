@@ -8,7 +8,15 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Privacy Policy - Jaini</title>
-  <meta name="description" content="Jaini privacy policy: how we handle data from barcode scans, what we collect, and your privacy rights." />
+  <meta name="description" content="Jaini privacy policy: what we collect when you check a product, who else is involved, how long we keep it, and your rights." />
+  <link rel="canonical" href="https://jain.swapncore.com/privacy.html" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Jaini" />
+  <meta property="og:title" content="Privacy Policy - Jaini" />
+  <meta property="og:description" content="Jaini privacy policy: what we collect when you check a product, who else is involved, how long we keep it, and your rights." />
+  <meta property="og:url" content="https://jain.swapncore.com/privacy.html" />
+  <meta property="og:image" content="https://jain.swapncore.com/logo.png" />
+  <link rel="icon" href="./favicon.ico" sizes="any" />
   <link rel="stylesheet" href="./style.css" />
   <script>
     (function(){
@@ -27,29 +35,31 @@
 <header class="site-header" role="banner">
   <div class="header-inner">
     <div class="header-brand">
-      <a href="./index.html" style="display:flex;align-items:center;gap:0.55rem;text-decoration:none;">
-        <img src="./logo-transparent.png" alt="Jaini" class="header-logo-img" style="height:40px;">
+      <a href="./index.html" class="header-home-link" aria-label="Jaini home">
+        <img src="./logo-header.png" alt="" class="header-logo-img" width="73" height="44" decoding="async">
       </a>
     </div>
-    <nav class="header-nav" aria-label="Site navigation">
+    <nav class="header-nav legal-nav" aria-label="Site navigation">
       <a href="./index.html" class="nav-link">Home</a>
       <a href="./howitworks.html" class="nav-link">How it works</a>
-      <a href="./disclaimer.html" class="nav-link">Disclaimer</a>
+      <a href="./modes.html" class="nav-link">Modes</a>
     </nav>
   </div>
 </header>
 <main id="main-content" class="legal-page">
   <h1>Privacy Policy</h1>
-  <p class="last-updated">Last updated: August 24, 2026</p>
+  <p class="last-updated">Last updated: December 9, 2026</p>
 
   <p>This policy explains, plainly and accurately, what Jaini ("we", "us") collects when you use the app or website, why, how long we keep it, who else processes it, and the rights you have. It is written to describe what the software actually does. The data controller is the operator of Jaini; contact <a href="mailto:hello@swapncore.com">hello@swapncore.com</a>.</p>
 
   <div class="info-callout" role="note">
-    <p><strong>The most important thing to know.</strong> Your selected dietary mode (for example Everyday, Temple, or Paryushan) reflects religious dietary observance. Under the EU/UK GDPR this is <strong>special-category data</strong> (Article 9). We ask for your explicit consent before processing it, and you can withdraw that consent at any time. If you do not consent, you can still browse the site, but the scan-to-verdict feature will not run, because judging a product against your dietary mode is the whole purpose of that feature.</p>
+    <p><strong>The most important thing to know.</strong> Your selected dietary mode (for example Everyday, Temple, or Paryushan) reflects religious dietary observance. Under the EU/UK GDPR this is <strong>special-category data</strong> (Article 9). We ask for your explicit consent the first time you try to check a product, and you can withdraw that consent at any time with "Privacy choices" at the bottom of the home page. If you do not consent, you can still browse the site, but the scan-to-verdict feature will not run, because judging a product against your dietary mode is the whole purpose of that feature.</p>
   </div>
 
   <h2>Camera access and video frames</h2>
-  <p><strong>Camera frames are processed entirely on your device.</strong> When you use the camera scanner, the video stream is decoded locally in your browser using the ZXing barcode library. No camera images, video frames, or screenshots are ever sent to our servers. The camera feed is used only to detect barcode numbers, and is never stored or transmitted. Camera access is only requested after you tap "Scan with camera."</p>
+  <p><strong>Camera frames are processed entirely on your device.</strong> When you use the camera scanner, the video stream is decoded locally in your browser using the ZXing barcode library. No camera images, video frames, or screenshots are sent to our servers by the scanner. The camera feed is used only to detect barcode numbers, and is never stored or transmitted. Camera access is only requested after you tap "Scan with camera."</p>
+  <p>The barcode library itself is downloaded from the jsDelivr content delivery network when you tap "Scan with camera", and not before. For that download jsDelivr receives your IP address and browser details, as any web server does. It does not receive your camera picture, the barcode, or your dietary mode. If you only type barcode numbers, jsDelivr is never contacted.</p>
+  <p>Separately, if a product is missing you can <em>choose</em> to send us a photo of its ingredient label (see "Voluntary reports and submissions"). That photo is sent only when you tap Submit.</p>
 
   <h2>What we collect when you scan or look up a product</h2>
   <p>When a barcode is detected or entered, we send the barcode number, your selected dietary mode, and an anonymous device ID (below) to our API to return a verdict. Our server then records a <strong>scan event</strong> that includes:</p>
@@ -63,30 +73,43 @@
   <p>We use scan events to operate and protect the service (rate-limiting and abuse prevention) and to understand aggregate usage. Search queries you type are recorded the same way. <strong>These records are retained for 90 days</strong> and then deleted automatically. This is a correction to earlier versions of this policy, which incorrectly stated that IP addresses were not stored and that scans were never linked to an identified person.</p>
 
   <h2>Account and sign-in</h2>
-  <p>Sign-in is optional and unlocks saved favorites and scan history. We offer sign-in with Google, with Apple, and by email link, using Google Firebase Authentication. When you sign in we store your <strong>name, email address, and (for Google) profile photo URL</strong>, and we use them to identify your account across devices and to display your name in the app. While you are signed in, the scans and searches you make are associated with your account, as described above. You can sign out at any time and delete your account at any time (see "Your rights").</p>
+  <p>Sign-in is optional. Without an account you can check 3 products a day; signing in lets you keep scanning and save products. On the website we offer sign-in with Google and by a link we email you. The iPhone app also offers Sign in with Apple. All of these use Google Firebase Authentication. When you sign in we store your <strong>name, email address, and (for Google) profile photo URL</strong>, and we use them to identify your account across devices and to display your name in the app. While you are signed in, the scans and searches you make are associated with your account, as described above. You can sign out at any time and delete your account at any time (see "Your rights").</p>
 
   <h2>Cookies and on-device storage</h2>
-  <p>The core app stores small values in your browser's <code>localStorage</code>, not in cookies: an anonymous device ID (<code>JAIN_CLIENT_ID</code>, a random UUID used only for rate-limiting), your selected dietary mode, a short cache of recent verdicts, and free-scan counters. You can clear these by clearing site data for this domain.</p>
-  <p><strong>Cookies are set by Google</strong> when you use Google Sign-In (Google Identity Services), and Firebase Authentication stores your sign-in session in browser storage. These load only after you have accepted our consent prompt or chosen a sign-in method; they are not loaded on your first visit.</p>
+  <p>The core app stores small values in your browser's <code>localStorage</code>, not in cookies. They stay on this device:</p>
+  <ul>
+    <li>an anonymous device ID (<code>JAIN_CLIENT_ID</code>, a random UUID used for the free-scan count and rate-limiting);</li>
+    <li>your selected dietary mode;</li>
+    <li>your answer to the consent prompt, with its date;</li>
+    <li>your recent scans (up to 20 products, with the result and ingredient list shown for each);</li>
+    <li>today's free-scan count;</li>
+    <li>the "Looks right" or "Something's wrong" answers you have given, so you are not asked twice;</li>
+    <li>your light or dark theme choice; and</li>
+    <li>while a sign-in is in progress, the email address you asked the link to be sent to, and whether you ticked the weekly digest box.</li>
+  </ul>
+  <p>So that the site opens quickly and still works with a poor connection, your browser also keeps a copy of the app's own files and of recent lookup responses (up to 100; one older than 24 hours is never shown). You can remove all of this by clearing site data for this domain. Deleting your account from the account menu also clears your recent scans, your mode, your feedback answers and the saved lookup responses from this device.</p>
+  <p><strong>Cookies are set by Google</strong> when its sign-in service loads (Google Identity Services), and Firebase Authentication stores your sign-in session in browser storage. These load only when you tap a Sign in control, or open a sign-in link we emailed you. If you sign in, they also load when you open the site on later visits, so that you are still signed in; once you sign out they go back to loading only on a tap. They are not loaded on your first visit, by allowing scanning, or by reaching the free-scan limit. (If you chose "Allow scanning + sign-in" in an earlier version of our prompt, they may load once more the next time you open the site; after that the rule above applies.)</p>
 
   <h2>Third parties that process your data</h2>
   <table class="legal-table">
     <thead><tr><th>Provider</th><th>What they receive</th><th>Purpose</th></tr></thead>
     <tbody>
-      <tr><td>Google (Firebase Authentication &amp; Identity Services)</td><td>Your email, name, photo URL; your IP when their scripts load</td><td>Account sign-in</td></tr>
+      <tr><td>Google (Firebase Authentication &amp; Identity Services, loaded from gstatic.com, google.com and googleapis.com)</td><td>Your email, name, photo URL; your IP address and browser details when their scripts load</td><td>Account sign-in, only once you tap Sign in</td></tr>
+      <tr><td>jsDelivr (content delivery network)</td><td>Your IP address and browser details, when you tap "Scan with camera"</td><td>Delivers the barcode-reading library to your browser</td></tr>
       <tr><td>ipwho.is</td><td>Your IP address, per scan</td><td>Resolve coarse country/city; the full IP is not retained by the provider on our behalf beyond the lookup</td></tr>
       <tr><td>Resend</td><td>Your email address and message content</td><td>Send sign-in links and, if you opt in, a weekly digest</td></tr>
       <tr><td>Sentry</td><td>Error diagnostics, which may include a barcode or dietary mode</td><td>Diagnose crashes and errors (enabled only if configured)</td></tr>
-      <tr><td>Amazon</td><td>A click, if you choose to open an affiliate link</td><td>Suggested alternatives on non-compliant products (see below)</td></tr>
+      <tr><td>Amazon</td><td>Your IP address and browser details, when alternatives are shown: their product pictures load from Amazon's image server (m.media-amazon.com). A click, if you choose to open a link.</td><td>Suggested alternatives on products that are not Jain-friendly in your mode (see below)</td></tr>
     </tbody>
   </table>
   <p>Product ingredient data is retrieved from third-party food databases; we display their data and do not control how those databases collect it. Several processors above are located in the United States, so using Jaini involves an international transfer of your data.</p>
 
   <h2>Suggested alternatives and affiliate links</h2>
-  <p>When a product is <em>not</em> compliant with your dietary mode, we may show links to compliant alternatives, some of which are Amazon affiliate links from which we may earn a commission. Commerce never appears on a compliant or "unknown" verdict, and <strong>a product's verdict is never influenced by whether we can earn from it.</strong> Affiliate links do not send your barcode or personal data to the retailer.</p>
+  <p>When a product is <em>not</em> Jain-friendly in your mode, we may show links to alternatives on Amazon. Where a link carries our affiliate tag we may earn a commission, and the line above the links says so; where it does not, the line says that instead. Alternatives never appear on a Jain-friendly or "Not enough data" result, and <strong>a product's result is never influenced by whether we can earn from it.</strong></p>
+  <p>When alternatives are shown, their product pictures are loaded straight from Amazon's image server, so Amazon receives your IP address and browser details for those pictures. We do not send Amazon the barcode you checked, your dietary mode, or the address of the page you were on. If you tap a link, you go to Amazon's site, which has its own privacy policy.</p>
 
   <h2>Voluntary reports and submissions</h2>
-  <p>If a product is missing, you may submit a photo of its ingredient list and, optionally, an email address to be notified. Submissions are stored to expand our database, reviewed by administrators, and associated with your account (or the email you provide) to prevent abuse.</p>
+  <p>If a product is missing, you may type its ingredient list or submit a photo of the label. If a result looks wrong, you may tell us with "Something's wrong", optionally adding what is wrong, the correct ingredients, and an email address for us to follow up. Submissions and reports are stored to improve our database, reviewed by administrators, and associated with your anonymous device ID, with your account if you submit a product while signed in, and with any email you provide, to prevent abuse.</p>
 
   <h2>Legal bases (EU/UK GDPR)</h2>
   <ul>
@@ -100,7 +123,7 @@
   <ul>
     <li>Scan and search events (including IP, country/city, and any linked account ID): <strong>90 days</strong>.</li>
     <li>Ad/commerce and app-diagnostic events: <strong>7 days</strong>.</li>
-    <li>Account data (name, email, favorites, history): until you delete your account.</li>
+    <li>Account data (name, email, saved products, history): until you delete your account.</li>
     <li>Photo submissions: until reviewed and processed.</li>
   </ul>
 
@@ -126,11 +149,16 @@
   <div class="footer-inner">
     <nav class="footer-nav" aria-label="Footer navigation">
       <a href="./index.html" class="footer-link">Home</a>
+      <a href="./howitworks.html" class="footer-link">How it works</a>
+      <a href="./modes.html" class="footer-link">Modes</a>
+      <a href="./privacy.html" class="footer-link">Privacy Policy</a>
       <a href="./disclaimer.html" class="footer-link">Disclaimer</a>
       <a href="./terms.html" class="footer-link">Terms of Use</a>
-      <a href="./howitworks.html" class="footer-link">How it works</a>
-      <a href="mailto:hello@swapncore.com" class="footer-link">Contact / Report issue</a>
+      <a href="mailto:hello@swapncore.com?subject=Jaini%20feedback" class="footer-link">Contact / Report issue</a>
     </nav>
+    <p class="footer-legal">
+      Jaini is an informational tool only. It does not certify products, does not replace reading the label, and does not provide medical, nutritional, or religious advice.
+    </p>
   </div>
 </footer>
 <script>
