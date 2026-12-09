@@ -1,3 +1,4 @@
+import { shouldOfferApp } from "./src/applink.js";
 /**
  * auth.js — Firebase Auth integration for Jaini web app.
  *
@@ -247,6 +248,12 @@ export async function completeMagicLinkIfPresent() {
   if (!isSignInWithEmailLink(_auth, window.location.href)) return false;
 
   const email = localStorage.getItem(_MAGIC_EMAIL_KEY);
+  // An iPhone with a link the website did not send: offer the app first (see
+  // src/applink.js). The link is NOT consumed here; the app or "finish on the
+  // web" does that.
+  if (shouldOfferApp({ ua: navigator.userAgent, href: window.location.href, hasWebEmail: !!email })) {
+    return "open-in-app";
+  }
   if (!email) return "needs-email"; // opened on a different device/browser
 
   try {

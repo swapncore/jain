@@ -45,7 +45,8 @@
 // v19: wrong-check-digit sentence matches the server and the app.
 // v20: nouns for the ANIMAL_FAT and ANIMAL_DERIVED reasons.
 // v21: alternatives open through the tracked click_url.
-const CACHE_NAME = "jaini-v21";
+// v22: emailed sign-in links on iPhone are handed to the app (src/applink.js).
+const CACHE_NAME = "jaini-v22";
 const CACHE_API = "jaini-api-v2";
 const MAX_API_ENTRIES = 100;
 
@@ -63,6 +64,7 @@ const APP_SHELL = [
   "/style.css",
   "/app.js",
   "/lib/sw-reload.js",
+  "/src/applink.js",
   "/auth.js",
   "/favorites.js",
   "/monetization.js",

@@ -9,6 +9,7 @@ import {
   initProfileSelector, initResultModeSwitch, getActiveProfile, setActiveProfile, isProfileId,
   PROFILES, PROFILE_DEFAULT,
 } from "./src/profile.js";
+import { appSignInUrl, webFinishUrl } from "./src/applink.js";
 import { startScanning, stopScanning, bindTorchEvent } from "./src/scanner.js";
 import {
   initVerdict, fetchVerdict, renderError, hideResult,
@@ -844,6 +845,8 @@ async function init() {
     const mlResult = await Auth.completeMagicLinkIfPresent();
     if (mlResult === "done") {
       // onAuthStateChange will update the UI and close any open modal
+    } else if (mlResult === "open-in-app") {
+      showOpenInApp();
     } else if (mlResult === "needs-email") {
       // Opened on a different device — ask user to confirm their email
       openAuthModal();
@@ -956,3 +959,31 @@ window.onerror = (msg, src, line, col, err) => {
 window.addEventListener("unhandledrejection", (e) => {
   reportClientEvent("js_error", { error_msg: `Unhandled: ${e.reason?.message || e.reason}` });
 });
+
+// ── Emailed sign-in link opened on an iPhone: hand it to the app ────────────
+function showOpenInApp() {
+  const appUrl = appSignInUrl(window.location.href);
+  if (!appUrl) return;
+  const sheet = document.createElement("div");
+  sheet.className = "open-in-app";
+  sheet.setAttribute("role", "dialog");
+  sheet.setAttribute("aria-modal", "true");
+  sheet.setAttribute("aria-labelledby", "openInAppTitle");
+  sheet.innerHTML =
+    '<div class="open-in-app-card">' +
+    '<h2 id="openInAppTitle">Finish signing in</h2>' +
+    "<p>If you asked for this link in the Jaini app, open the app to finish signing in.</p>" +
+    '<a class="btn btn-primary open-in-app-btn" id="openInAppBtn">Open the Jaini app</a>' +
+    '<a class="btn-link open-in-app-web" id="openInAppWeb">Finish on the website instead</a>' +
+    "</div>";
+  document.body.appendChild(sheet);
+  document.getElementById("openInAppBtn").setAttribute("href", appUrl);
+  document.getElementById("openInAppWeb").setAttribute("href", webFinishUrl(window.location.href));
+  // Try once on arrival; iPhone asks "Open in Jaini?". The button covers a miss.
+  try {
+    if (!sessionStorage.getItem("jaini_applink_tried")) {
+      sessionStorage.setItem("jaini_applink_tried", "1");
+      setTimeout(() => { window.location.href = appUrl; }, 350);
+    }
+  } catch { /* private mode: the button still works */ }
+}

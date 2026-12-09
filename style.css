@@ -4107,3 +4107,12 @@ body.modal-open {
 @media (min-width: 601px) {
   .header-nav .nav-link { display: inline-flex; align-items: center; min-height: 44px; }
 }
+
+/* Emailed sign-in link opened on iPhone: offer the app first */
+.open-in-app { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center;
+  padding: 20px; background: var(--bg, #fff); }
+.open-in-app-card { width: 100%; max-width: 380px; text-align: center; display: flex; flex-direction: column; gap: 14px; }
+.open-in-app-card h2 { margin: 0; font-size: 1.4rem; }
+.open-in-app-card p { margin: 0; color: var(--text-muted, #4b5563); }
+.open-in-app-btn { display: flex; align-items: center; justify-content: center; min-height: 48px; text-decoration: none; }
+.open-in-app-web { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
