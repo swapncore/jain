@@ -1,38 +1,54 @@
 /**
- * consentBanner.js — the first-visit consent modal that fronts consent.js.
+ * consentBanner.js — the consent prompt that fronts consent.js.
  *
  * WHY THIS EXISTS
  * ---------------
  * consent.js is the state machine; this module is its UI. Jaini judges food
  * against the user's Jain dietary MODE, which reflects religious observance and
- * is special-category data under GDPR Article 9. Processing it — and loading any
- * third-party sign-in script — requires an EXPLICIT, affirmative choice: a real
- * button press, never a pre-tick or "by continuing to use the site".
+ * is special-category data under GDPR Article 9. Processing it requires an
+ * EXPLICIT, affirmative choice: a real button press, never a pre-tick or "by
+ * continuing to use the site".
+ *
+ * WHEN IT SHOWS
+ * -------------
+ * Not on first paint. A first-time visitor sees the page; the prompt opens at
+ * the moment they first try to check something (scan, typed barcode, example,
+ * shared link), and the thing they asked for runs as soon as they allow it
+ * (app.js ensureScanConsent). A full-screen legal sheet before the product was
+ * the first thing every new visitor met.
+ *
+ * WHAT IT SAYS
+ * ------------
+ * Only things that are true: what is sent, why we ask, and that Google's
+ * sign-in service loads only once the user taps Sign in. Under 60 words.
  *
  * This module:
- *   • shows a focus-trapped, aria-modal prompt on first visit (when
- *     `!hasDecided()`), offering Accept / Essential only / Decline;
- *   • is dismissible ONLY by making one of those choices (Escape and backdrop
- *     clicks do NOT silently leave the decision undone — declining is itself a
- *     valid, recorded choice);
- *   • wires a "Privacy choices" control so the user can WITHDRAW consent as
- *     easily as they granted it (GDPR Art. 7(3)), which clears the record and
- *     re-shows this prompt.
+ *   - offers Allow scanning / Not now. While the question is open it can only
+ *     be closed by answering it (Escape and backdrop clicks do not leave the
+ *     decision undone: declining is itself a valid, recorded choice);
+ *   - wires the footer "Privacy choices" control so consent can be WITHDRAWN
+ *     as easily as it was given (GDPR Art. 7(3)). That opens the same prompt
+ *     with the current choice left in place until a button is pressed, and a
+ *     way to close it without changing anything.
  *
  * It builds its own DOM (no markup required in index.html) and talks only to
- * consent.js — it never touches the network.
+ * consent.js: it never touches the network.
  */
 
 import {
+  getConsent,
   hasDecided,
+  canScan,
   recordConsent,
-  clearConsent,
 } from "./consent.js";
 
 let _modal = null;
 let _onDecision = null;
 let _lastFocus = null;
 let _keydownHandler = null;
+// True while the prompt was opened from "Privacy choices" over an existing
+// decision: that one may be closed without choosing again.
+let _dismissible = false;
 
 const FOCUSABLE =
   'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -47,41 +63,30 @@ function buildModal() {
   backdrop.setAttribute("aria-labelledby", "consent-modal-title");
   backdrop.setAttribute("aria-describedby", "consent-modal-body");
 
-  // No close (X) button by design: the only ways out are the three choices,
+  // No close (X) button on the first ask: the only ways out are the choices,
   // so the decision can never be left undone.
   backdrop.innerHTML = `
     <div class="modal-box modal-box--sm consent-box">
-      <div class="consent-badge" aria-hidden="true">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-        </svg>
-      </div>
-      <h2 class="modal-title consent-title" id="consent-modal-title">Before you scan</h2>
+      <h2 class="modal-title consent-title" id="consent-modal-title" tabindex="-1">Before your first check</h2>
       <div class="consent-body" id="consent-modal-body">
-        <p>To check a product, Jaini sends its <strong>barcode</strong> and the
-        <strong>Jain mode</strong> you picked (for example Everyday or Paryushan)
-        to our server. Your Jain mode says something about your religious
-        practice, so we ask you first.</p>
-        <ul class="consent-choices">
-          <li><strong>Allow scanning:</strong> you can scan and check products. Nothing else is turned on.</li>
-          <li><strong>Allow scanning + sign-in:</strong> you can also sign in (with Google or email) to keep saved products and history on all your devices.</li>
-          <li><strong>Not now:</strong> nothing is checked, so scanning stays off. You can change your mind later.</li>
-        </ul>
-        <p class="consent-why"><strong>Why we ask:</strong> data protection law (GDPR Article&nbsp;9)
-        treats religious practice as sensitive, so it needs your clear "yes".
-        Sign-in uses Google's Firebase service. Read the
-        <a href="./privacy.html" class="consent-link">Privacy Policy</a>. You can change this
-        any time with <strong>Privacy choices</strong> at the bottom of the page.</p>
+        <p>To check a product, Jaini sends its <strong>barcode</strong> and your
+        <strong>Jain mode</strong> to our server. Your mode says something about
+        your religious practice, so we ask first.</p>
+        <p>Signing in is optional. Google's sign-in service loads only once you
+        tap Sign in.</p>
+        <p class="consent-foot">Read the <a href="./privacy.html" class="consent-link">Privacy Policy</a>.
+        Change this any time under Privacy choices at the bottom of the page.</p>
+        <p class="consent-state hidden" id="consentState"></p>
       </div>
       <div class="consent-actions">
         <button type="button" class="btn btn-primary consent-btn" data-consent="essential">
           Allow scanning
         </button>
-        <button type="button" class="btn btn-ghost consent-btn" data-consent="accept">
-          Allow scanning + sign-in
-        </button>
         <button type="button" class="btn btn-ghost consent-btn consent-btn--decline" data-consent="decline">
           Not now
+        </button>
+        <button type="button" class="btn-link consent-btn consent-btn--close hidden" data-consent="close">
+          Close without changing
         </button>
       </div>
     </div>
@@ -91,12 +96,11 @@ function buildModal() {
     btn.addEventListener("click", () => decide(btn.getAttribute("data-consent")));
   });
 
-  // Backdrop clicks must NOT dismiss without a decision.
+  // Backdrop clicks must NOT dismiss an open question.
   backdrop.addEventListener("click", (e) => {
-    if (e.target === backdrop) {
-      // Nudge focus back into the dialog rather than closing it.
-      backdrop.querySelector(".consent-btn")?.focus();
-    }
+    if (e.target !== backdrop) return;
+    if (_dismissible) closeConsentPrompt();
+    else backdrop.querySelector(".consent-btn")?.focus();
   });
 
   document.body.appendChild(backdrop);
@@ -105,13 +109,14 @@ function buildModal() {
 
 /** Record the choice, close the prompt, and notify the app. */
 function decide(choice) {
+  if (choice === "close") { closeConsentPrompt(); return; }
   let rec;
-  if (choice === "accept") {
-    rec = recordConsent({ essential: true, thirdParty: true });
-  } else if (choice === "essential") {
-    rec = recordConsent({ essential: true, thirdParty: false });
+  if (choice === "essential" || choice === "accept") {
+    // Scanning only. Whether sign-in scripts may load at page open is a
+    // separate fact (set when the user signs in) and is left as it was.
+    rec = recordConsent({ essential: true, thirdParty: getConsent()?.thirdParty === true });
   } else {
-    // decline — a real, recorded decision that blocks scanning.
+    // decline: a real, recorded decision that blocks scanning.
     rec = recordConsent({ essential: false, thirdParty: false });
   }
   closeConsentPrompt();
@@ -135,19 +140,41 @@ function onKeydown(e) {
       if (document.activeElement === last) { e.preventDefault(); first.focus(); }
     }
   } else if (e.key === "Escape") {
-    // Escape must NOT silently dismiss an undecided prompt — a required,
-    // explicit choice cannot be escaped away.
+    // Escape must NOT silently dismiss an open question: a required, explicit
+    // choice cannot be escaped away. Reviewing an existing choice can be.
     e.preventDefault();
     e.stopPropagation();
+    if (_dismissible) closeConsentPrompt();
   }
 }
 
-/** Show the consent prompt (creating it if needed). */
-export function openConsentPrompt() {
+/**
+ * Show the consent prompt (creating it if needed).
+ * @param {object} [opts]
+ * @param {boolean} [opts.manage] opened from "Privacy choices": show the
+ *        current choice and allow closing without changing it.
+ */
+export function openConsentPrompt({ manage = false } = {}) {
   if (!_modal) _modal = buildModal();
-  // Already showing (e.g. a shared link arrived while the first-visit prompt
-  // is open): don't steal focus or re-register handlers.
+  // Already showing (e.g. a shared link arrived while the prompt is open):
+  // don't steal focus or re-register handlers.
   if (!_modal.classList.contains("hidden")) return;
+
+  _dismissible = manage && hasDecided();
+  const title = _modal.querySelector("#consent-modal-title");
+  const state = _modal.querySelector("#consentState");
+  const decline = _modal.querySelector('[data-consent="decline"]');
+  const close = _modal.querySelector('[data-consent="close"]');
+  if (title) title.textContent = manage ? "Privacy choices" : "Before your first check";
+  if (state) {
+    state.textContent = _dismissible
+      ? (canScan() ? "Right now: scanning is allowed." : "Right now: scanning is off.")
+      : "";
+    state.classList.toggle("hidden", !_dismissible);
+  }
+  if (decline) decline.textContent = _dismissible && canScan() ? "Turn scanning off" : "Not now";
+  close?.classList.toggle("hidden", !_dismissible);
+
   _lastFocus = document.activeElement;
   _modal.classList.remove("hidden");
   document.body.classList.add("modal-open");
@@ -156,8 +183,14 @@ export function openConsentPrompt() {
     // Capture phase so we intercept Escape before other global handlers.
     document.addEventListener("keydown", _keydownHandler, true);
   }
-  // Focus the primary action so keyboard/screen-reader users land inside.
-  setTimeout(() => _modal.querySelector(".consent-btn")?.focus(), 30);
+  // Land keyboard and screen-reader users on the title, at the top of the
+  // sheet. Focusing the first button used to scroll a small screen past the
+  // title and the explanation, straight to the buttons.
+  setTimeout(() => {
+    const box = _modal.querySelector(".consent-box");
+    try { title?.focus({ preventScroll: true }); } catch { title?.focus(); }
+    if (box) box.scrollTop = 0;
+  }, 30);
 }
 
 /** Hide the consent prompt and restore focus. */
@@ -175,22 +208,20 @@ export function closeConsentPrompt() {
 
 /**
  * Wire up the consent flow. Call once on app load.
- *  - shows the prompt on first visit (when the user hasn't decided);
- *  - binds the footer "Privacy choices" control to withdraw + re-ask.
+ *  - does NOT open the prompt: the app opens it at the first scan attempt;
+ *  - binds the footer "Privacy choices" control to review / withdraw.
  * @param {{ onDecision?: (rec:any)=>void }} opts
  */
 export function initConsentBanner({ onDecision } = {}) {
   _onDecision = onDecision || null;
 
-  // Footer control(s): withdraw consent, then re-show the prompt. As easy to
-  // withdraw as to grant (GDPR Art. 7(3)).
+  // Footer control(s): as easy to withdraw as to grant (GDPR Art. 7(3)). The
+  // stored choice stays until a button is pressed: opening this used to erase
+  // it on the spot, with no way to back out.
   document.querySelectorAll("[data-consent-manage]").forEach((el) => {
     el.addEventListener("click", (e) => {
       e.preventDefault();
-      clearConsent();
-      openConsentPrompt();
+      openConsentPrompt({ manage: true });
     });
   });
-
-  if (!hasDecided()) openConsentPrompt();
 }

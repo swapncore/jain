@@ -18,29 +18,15 @@ const localStorageMock = {
 };
 vi.stubGlobal("localStorage", localStorageMock);
 
-// ── Inline reimplementation of core history functions ────────────────────────
-// These mirror lib/history.js logic without the transitive Firebase imports.
+// The real module. (It used to be re-implemented here because lib/history.js
+// pulled in Firebase at import time; auth.js now loads Firebase lazily.)
+import {
+  historyLoad, historySave, historyPush, dedupeByBarcode, migrateLegacyHistory,
+  HISTORY_ENTRY_VERSION,
+} from "../lib/history.js";
 
 const HISTORY_KEY = "JAIN_HISTORY";
 const HISTORY_MAX = 20;
-
-function historyLoad() {
-  try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); }
-  catch { return []; }
-}
-
-function historySave(entries) {
-  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(entries)); } catch {}
-}
-
-function historyPush(entry, onRender) {
-  const entries = historyLoad().filter(
-    e => !(e.barcode === entry.barcode && e.profile === entry.profile)
-  );
-  entries.unshift(entry);
-  historySave(entries.slice(0, HISTORY_MAX));
-  if (onRender) onRender();
-}
 
 // ── Tests ────────────────────────────────────────────────────────────────────
 
@@ -126,17 +112,65 @@ describe("historyPush", () => {
     expect(saved[0].barcode).toBe("9999999999999");
   });
 
-  it("does not duplicate entries across different profiles", () => {
-    const existing = [
+  // One row per product. Checking Coca-Cola in three modes used to leave
+  // three rows; the row now shows the mode of the latest check.
+  it("keeps one row per product, showing the latest mode", () => {
+    store[HISTORY_KEY] = JSON.stringify([
       { barcode: "111", profile: "everyday_jain", status: "GREEN" },
-    ];
-    store[HISTORY_KEY] = JSON.stringify(existing);
+      { barcode: "222", profile: "everyday_jain", status: "RED" },
+    ]);
 
     historyPush({ barcode: "111", profile: "temple_mode", status: "YELLOW" }, vi.fn());
 
     const saved = JSON.parse(store[HISTORY_KEY]);
-    expect(saved).toHaveLength(2);
-    expect(saved[0].profile).toBe("temple_mode");
-    expect(saved[1].profile).toBe("everyday_jain");
+    expect(saved.map(e => e.barcode)).toEqual(["111", "222"]);
+    expect(saved[0]).toMatchObject({ profile: "temple_mode", status: "YELLOW", v: HISTORY_ENTRY_VERSION });
+  });
+});
+
+describe("dedupeByBarcode", () => {
+  it("keeps the first (newest) row for each product", () => {
+    expect(dedupeByBarcode([
+      { barcode: "1", profile: "temple_mode" },
+      { barcode: "2", profile: "everyday_jain" },
+      { barcode: "1", profile: "everyday_jain" },
+      null, { profile: "x" },
+    ])).toEqual([
+      { barcode: "1", profile: "temple_mode" },
+      { barcode: "2", profile: "everyday_jain" },
+    ]);
+    expect(dedupeByBarcode(null)).toEqual([]);
+  });
+});
+
+describe("migrateLegacyHistory", () => {
+  const data = { status: "GREEN" };
+
+  it("collapses per-mode duplicates left by earlier versions", () => {
+    const out = migrateLegacyHistory([
+      { barcode: "1", profile: "everyday_jain", status: "ORANGE", verdictData: data },
+      { barcode: "1", profile: "everyday_jain", status: "ORANGE", verdictData: data },
+      { barcode: "2", profile: "everyday_jain", status: "GREEN", verdictData: data },
+    ]);
+    expect(out.map(e => e.barcode)).toEqual(["1", "2"]);
+  });
+
+  // The mode race could file an Everyday "Jain-friendly" under a stricter
+  // mode. Such a row must stop repeating that claim.
+  it("withdraws a legacy 'Jain-friendly' filed under a stricter mode", () => {
+    const [row] = migrateLegacyHistory([
+      { barcode: "5000159459228", profile: "temple_mode", status: "GREEN", product_name: "Twix", verdictData: data },
+    ]);
+    expect(row).toMatchObject({ barcode: "5000159459228", product_name: "Twix", status: "", verdictData: null, recheck: true });
+  });
+
+  it("leaves everything else as it was", () => {
+    const rows = [
+      { barcode: "1", profile: "everyday_jain", status: "GREEN", verdictData: data },          // default mode
+      { barcode: "2", profile: "temple_mode", status: "YELLOW", verdictData: data },             // not a green
+      { barcode: "3", profile: "temple_mode", status: "GREEN", verdictData: null },              // synced from server
+      { barcode: "4", profile: "temple_mode", status: "GREEN", verdictData: data, v: HISTORY_ENTRY_VERSION }, // written by this version
+    ];
+    expect(migrateLegacyHistory(rows)).toEqual(rows);
   });
 });

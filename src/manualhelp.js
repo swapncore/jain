@@ -10,7 +10,7 @@ import { validateChecksum, validateEan8Checksum } from "../barcode.js";
 
 /** Shown instead of a lookup when a typed code fails its check digit. */
 export const WRONG_CHECK_DIGIT_MSG =
-  "That number doesn't look like a complete barcode. Check the digits and try again.";
+  "One of those digits looks wrong. Check the number and try again.";
 
 /**
  * True when a typed EAN-13 / UPC-A / EAN-8 has a check digit that does not

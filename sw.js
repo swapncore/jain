@@ -31,7 +31,16 @@
 // confidence, manualhelp modules, app.js, index.html markup and style.css).
 // v15: one report path at a time (community.js), API messages for barcode
 // typos (verdict.js) and submission conflicts (missing.js).
-const CACHE_NAME = "jaini-v15";
+// v16: 2026-12-09 usability audit fixes. Mode captured once per lookup
+// (verdict.js, alternatives.js, community.js), truthful evidence note
+// (confidence.js, verdictcopy.js), consent asked at the first scan and no
+// third-party loads before a tap (consentBanner.js, consent.js, app.js),
+// rebuilt share image (lib/share.js), one history row per product
+// (lib/history.js), new markup and styles, and new assets (logo-header.png,
+// favicon.ico, square icons). Every changed module is a cached app-shell
+// asset, so returning users must move off v15 or they run old JS against the
+// new markup.
+const CACHE_NAME = "jaini-v16";
 const CACHE_API = "jaini-api-v2";
 const MAX_API_ENTRIES = 100;
 
@@ -78,8 +87,16 @@ const APP_SHELL = [
   "/lib/history.js",
   "/lib/share.js",
   "/lib/statuslabel.js",
-  "/logo-transparent.png",
+  "/logo-header.png",
   "/favicon-32.png",
+  "/favicon.ico",
+  "/icon-192.png",
+  "/manifest.json",
+  "/howitworks.html",
+  "/modes.html",
+  "/privacy.html",
+  "/disclaimer.html",
+  "/terms.html",
 ];
 
 // Install: pre-cache app shell

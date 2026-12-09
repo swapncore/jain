@@ -4,6 +4,7 @@
 
 import { describe, it, expect } from "vitest";
 import { STATUS_META, REASON_LABELS, INGREDIENT_GROUP_META } from "../src/config.js";
+import { shortStatus } from "../lib/statuslabel.js";
 
 describe("STATUS_META", () => {
   it("has all five status levels", () => {
@@ -26,11 +27,19 @@ describe("STATUS_META", () => {
     expect(STATUS_META.GREEN.label).toBe("Jain-friendly");
   });
 
-  // RED covers every clearly animal-derived ingredient (gelatin, rennet,
-  // carmine E120, shellac E904 …), not just meat — the label must not claim
-  // meat was detected when it was, say, shellac.
-  it("RED status is labeled Animal-derived ingredient", () => {
-    expect(STATUS_META.RED.label).toBe("Animal-derived ingredient");
+  // RED is a verdict about the product, parallel to "Jain-friendly /
+  // Jain-restricted / Uncertain". The reason (gelatin, shellac ...) is in the
+  // sentence underneath, so the label must not claim a cause such as meat.
+  it("RED status is labeled Not Jain-friendly", () => {
+    expect(STATUS_META.RED.label).toBe("Not Jain-friendly");
+    expect(STATUS_META.RED.ariaPrefix).toBe("Not Jain-friendly:");
+    expect(shortStatus("RED")).toBe("Not Jain-friendly");
+  });
+
+  it("no status label says 'Animal-derived ingredient' any more", () => {
+    for (const meta of Object.values(STATUS_META)) {
+      expect(meta.label).not.toMatch(/Animal-derived/);
+    }
   });
 
   it("UNKNOWN status is labeled Not enough data", () => {

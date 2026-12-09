@@ -33,7 +33,7 @@ describe("describeManualBarcode", () => {
     const h = describeManualBarcode(raw, normalizeBarcode(raw), isValidBarcode(raw), { rejected: true });
     expect(h).toEqual({ text: WRONG_CHECK_DIGIT_MSG, isError: true });
     expect(WRONG_CHECK_DIGIT_MSG).toBe(
-      "That number doesn't look like a complete barcode. Check the digits and try again."
+      "One of those digits looks wrong. Check the number and try again."
     );
   });
 

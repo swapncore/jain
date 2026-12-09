@@ -17,7 +17,7 @@
  * contradiction rather than as "friendly, but poorly evidenced".
  */
 
-import { CONFIDENCE_NOTE, CONFIDENCE_NOTE_NO_LIST } from "./verdictcopy.js";
+import { CONFIDENCE_NOTE, CONFIDENCE_NOTE_NO_LIST, unidentifiedNote, itemsAt } from "./verdictcopy.js";
 
 /**
  * Descriptions of each confidence level.
@@ -32,14 +32,14 @@ export const CONFIDENCE_META = {
     label: "High confidence",
     short: "High",
     level: 3,
-    detail: "A full ingredient list was available and every ingredient was recognised.",
+    detail: "An ingredient list was available and it read clearly.",
   },
   MED: {
     key: "MED",
     label: "Medium confidence",
     short: "Medium",
     level: 2,
-    detail: "An ingredient list was available, but some entries could not be matched exactly.",
+    detail: "An ingredient list was available, but some of the ingredient data was unclear.",
   },
   LOW: {
     key: "LOW",
@@ -97,17 +97,34 @@ export function hasIngredientEvidence(data) {
   );
 }
 
+/** How many ingredients the card lists under "Couldn't identify". */
+export function unidentifiedCount(data) {
+  return itemsAt(data, "UNKNOWN").length;
+}
+
 /**
  * The caveat to display under a verdict, or null when none is warranted.
- * Confidence is surfaced only when it is MEDIUM or LOW: HIGH is the default
- * and saying it on every card is noise. Wording is shared with the iOS app
- * (CONFIDENCE_NOTE in src/verdictcopy.js).
  *
- * Ordering matters: "there was no ingredient list at all" is a stronger and
- * more specific statement than "confidence is low", so it wins. UNKNOWN never
- * gets a caveat from here: the whole card is already an explicit "we could not
- * determine this", and stacking a second warning on top of it turns an honest
- * answer into what looks like an error.
+ * The note has to be true of the card it sits on, so it is worked out from
+ * what the card shows, not only from the server's confidence level (which does
+ * not track unidentified ingredients):
+ *
+ *   1. No ingredient list at all: say so. The strongest, most specific claim.
+ *   2. LOW confidence: say so.
+ *   3. The card lists ingredients under "Couldn't identify": count them, even
+ *      when the server says HIGH. A card with unidentified ingredients must
+ *      never look fully checked.
+ *   4. MED with nothing unidentified: no note on GREEN (the card says every
+ *      ingredient was checked and none flagged, and a note claiming the list
+ *      was "incomplete or hard to match" contradicted it) and none on ORANGE
+ *      (the verdict already is "we couldn't confirm the source"). A generic
+ *      MED line remains for any other case.
+ *
+ * UNKNOWN never gets a caveat from here: the whole card is already an explicit
+ * "we could not determine this", and stacking a second warning on top of it
+ * turns an honest answer into what looks like an error.
+ *
+ * Wording is shared with the iOS app (src/verdictcopy.js).
  *
  * @param {string} status normalised verdict status
  * @param {object} data verdict payload
@@ -122,6 +139,12 @@ export function verdictCaveat(status, data) {
 
   const conf = normalizeConfidence(data?.confidence);
   if (conf === "LOW") return { tone: "warn", text: CONFIDENCE_NOTE.LOW };
-  if (conf === "MED") return { tone: "info", text: CONFIDENCE_NOTE.MED };
+
+  const unidentified = unidentifiedCount(data);
+  if (unidentified > 0) return { tone: "info", text: unidentifiedNote(unidentified) };
+
+  if (conf === "MED" && status !== "GREEN" && status !== "ORANGE") {
+    return { tone: "info", text: CONFIDENCE_NOTE.MED };
+  }
   return null;
 }

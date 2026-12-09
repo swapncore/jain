@@ -22,6 +22,7 @@ import {
   canScan,
   canLoadThirdParty,
   recordConsent,
+  setThirdPartyAllowed,
   clearConsent,
   CONSENT_VERSION,
 } from "../src/consent.js";
@@ -99,6 +100,34 @@ describe("withdrawal", () => {
     clearConsent();
     expect(getConsent()).toBeNull();
     expect(canScan()).toBe(false);
+    expect(canLoadThirdParty()).toBe(false);
+  });
+});
+
+// Sign-in scripts (Google / Firebase) load at page open only for someone who
+// has signed in. That preference is recorded separately from the scanning
+// choice and must never answer the scanning question on the user's behalf.
+describe("setThirdPartyAllowed (remember that this person uses sign-in)", () => {
+  it("turns sign-in loading on and off without touching the scanning choice", () => {
+    recordConsent({ essential: true, thirdParty: false });
+    setThirdPartyAllowed(true);
+    expect(canScan()).toBe(true);
+    expect(canLoadThirdParty()).toBe(true);
+    setThirdPartyAllowed(false);
+    expect(canScan()).toBe(true);
+    expect(canLoadThirdParty()).toBe(false);
+  });
+
+  it("keeps a 'Not now' on scanning as it is", () => {
+    recordConsent({ essential: false, thirdParty: false });
+    setThirdPartyAllowed(true);
+    expect(canScan()).toBe(false);
+    expect(canLoadThirdParty()).toBe(true);
+  });
+
+  it("writes nothing when the scanning question has not been asked yet", () => {
+    expect(setThirdPartyAllowed(true)).toBeNull();
+    expect(hasDecided()).toBe(false);
     expect(canLoadThirdParty()).toBe(false);
   });
 });

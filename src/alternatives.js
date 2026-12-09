@@ -1,8 +1,8 @@
 /**
- * alternatives.js — Jain-friendly alternatives fetching and display.
+ * alternatives.js — Alternatives fetching and display.
  *
- * When a product is RED, ORANGE, or YELLOW, fetches Jain-friendly (GREEN)
- * alternative products and renders each as a link OUT to that exact product on
+ * When a product is RED, ORANGE, or YELLOW, fetches verified alternative
+ * products and renders each as a link OUT to that exact product on
  * Amazon (a verified product page when available, otherwise a precise search
  * that lands on that specific product). Alternatives never re-scan inside the
  * app, and every rendered item has a working outbound link — items the backend
@@ -12,11 +12,45 @@
 import { show, hide } from "./ui.js";
 import { fetchWithTimeout, getApiBase, getClientId, REQUEST_TIMEOUT_MS, ENDPOINTS } from "./api.js";
 import { getActiveProfile } from "./profile.js";
-import { STATUS_META } from "./config.js";
+import { PROFILE_DEFAULT } from "./config.js";
+import { profileLabelFor } from "./verdictcopy.js";
 import { sanitizeText } from "./sanitize.js";
 
-const DISCLOSURE_TEXT =
+// The disclosure has to be true of the links actually shown: only a link that
+// carries an Amazon Associates tag can earn anything.
+const DISCLOSURE_AFFILIATE =
   "Affiliate links. We may earn a commission, which never affects the verdict.";
+const DISCLOSURE_PLAIN =
+  "These links open the product on Amazon. They never affect the verdict.";
+
+/** True when the URL carries an Amazon Associates tag. */
+export function isAffiliateUrl(url) {
+  try { return !!new URL(url).searchParams.get("tag"); } catch { return false; }
+}
+
+export function disclosureFor(alts) {
+  return (alts || []).some(a => isAffiliateUrl(a.affiliate_url)) ? DISCLOSURE_AFFILIATE : DISCLOSURE_PLAIN;
+}
+
+/**
+ * The badge on each alternative. The catalogue is verified, but today the
+ * server returns the same items whatever mode was asked for, so the badge
+ * must not say "Jain-friendly" (a claim about the reader's mode). It will,
+ * once the response says which mode the items were checked in: the server
+ * signals that with `checked_profile` equal to the profile requested.
+ */
+export function alternativeBadge(data, profile) {
+  return data?.checked_profile && data.checked_profile === profile
+    ? `Jain-friendly in ${profileLabelFor(profile)} mode`
+    : "Verified alternative";
+}
+
+/** A line for stricter modes, where the items have not been checked. */
+export function alternativesModeNote(data, profile) {
+  if (data?.checked_profile && data.checked_profile === profile) return "";
+  if (!profile || profile === PROFILE_DEFAULT) return "";
+  return `Not yet checked for ${profileLabelFor(profile)} mode. Read the label first.`;
+}
 
 // Tiny external-link glyph (opens on Amazon). Hardcoded path data only.
 const EXTERNAL_ICON =
@@ -32,8 +66,11 @@ const EXTERNAL_ICON =
  * @param {string} status
  * @param {number} requestId - current request ID for stale-check
  * @param {Function} getRequestId - returns current state.requestId
+ * @param {string} [profileId] - the mode the verdict on screen was checked in.
+ *        Always passed by the result card: re-reading the active mode here
+ *        could ask for alternatives in a different mode than the verdict.
  */
-export async function fetchAndRenderAlternatives(barcode, status, requestId, getRequestId) {
+export async function fetchAndRenderAlternatives(barcode, status, requestId, getRequestId, profileId) {
   const section = document.getElementById("alternativesSection");
   const list = document.getElementById("alternativesList");
   const brandEl = document.getElementById("alternativesBrand");
@@ -45,7 +82,7 @@ export async function fetchAndRenderAlternatives(barcode, status, requestId, get
   }
   if (!section || !list) return;
 
-  const profile = getActiveProfile();
+  const profile = profileId || getActiveProfile();
   const url = new URL(`${getApiBase()}${ENDPOINTS.alternatives}`);
   url.searchParams.set("barcode", barcode);
   url.searchParams.set("profile", profile);
@@ -67,9 +104,8 @@ export async function fetchAndRenderAlternatives(barcode, status, requestId, get
     if (requestId !== getRequestId()) return;
 
     list.replaceChildren();
+    const label = alternativeBadge(data, profile);
     alts.forEach(a => {
-      const safeStatus = ["green", "yellow", "orange", "red"].includes((a.status || "").toLowerCase()) ? a.status.toLowerCase() : "green";
-      const label = STATUS_META[(a.status || "").toUpperCase()]?.label || a.status || "Jain-friendly";
 
       const li = document.createElement("li");
       li.className = "alternatives-item";
@@ -100,8 +136,8 @@ export async function fetchAndRenderAlternatives(barcode, status, requestId, get
         thumb.classList.add("alt-thumb--empty");
       }
 
-      // Name on top; a meta line pairs the "Jain-friendly" label with the brand.
-      // Both name and brand ellipsize so a long brand never shoves the CTA off.
+      // Full name on top (wraps to two lines: the end of the name is the part
+      // that says what the product is); a meta line pairs the badge with the brand.
       const body = document.createElement("span");
       body.className = "alt-body";
 
@@ -113,7 +149,7 @@ export async function fetchAndRenderAlternatives(barcode, status, requestId, get
       const meta = document.createElement("span");
       meta.className = "alt-meta";
       const badge = document.createElement("span");
-      badge.className = `alt-badge alt-badge--${safeStatus}`;
+      badge.className = "alt-badge alt-badge--verified";
       badge.textContent = label;
       meta.appendChild(badge);
       if (a.brand) {
@@ -140,7 +176,10 @@ export async function fetchAndRenderAlternatives(barcode, status, requestId, get
       list.appendChild(li);
     });
 
-    if (disclosureEl) disclosureEl.textContent = DISCLOSURE_TEXT;
+    if (disclosureEl) {
+      disclosureEl.textContent = [disclosureFor(alts), alternativesModeNote(data, profile)]
+        .filter(Boolean).join(" ");
+    }
 
     if (brandEl) {
       brandEl.textContent = (data.based_on === "brand" && alts[0]?.brand)

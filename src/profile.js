@@ -17,8 +17,10 @@ export function getActiveProfile() {
 export function setActiveProfile(profileId) {
   if (!PROFILES.some(p => p.id === profileId)) return;
   localStorage.setItem(PROFILE_KEY, profileId);
-  // Update pill UI
-  document.querySelectorAll(".mode-pill").forEach(btn => {
+  // Update the header pills. The pills inside the result card follow the
+  // mode of the verdict ON SCREEN instead (setResultModeSelected), which can
+  // differ from the saved mode when a shared link is being viewed.
+  document.querySelectorAll("#modeBar .mode-pill").forEach(btn => {
     const active = btn.dataset.profile === profileId;
     btn.classList.toggle("mode-pill--active", active);
     btn.setAttribute("aria-pressed", active ? "true" : "false");
@@ -97,6 +99,47 @@ export function initProfileSelector({ onProfileChange } = {}) {
   bar.appendChild(help);
 
   renderModeDesc(current);
+}
+
+// ── Mode switch inside the result card ──────────────────────────────────────
+
+/**
+ * A compact copy of the four mode pills directly under the answer, so a
+ * product can be re-checked in another mode without scrolling back up to the
+ * header (about 660px away on a phone with a result open).
+ *
+ * The selected pill is the mode the verdict on screen was CHECKED in.
+ * @param {Object} opts
+ * @param {Function} opts.onPick - callback(profileId) when a pill is tapped
+ */
+export function initResultModeSwitch({ onPick } = {}) {
+  const wrap = document.getElementById("resultModePills");
+  if (!wrap || wrap.childElementCount) return;
+  PROFILES.forEach(p => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "mode-pill mode-pill--result";
+    btn.dataset.profile = p.id;
+    btn.textContent = p.label;
+    btn.title = p.desc;
+    btn.setAttribute("aria-pressed", "false");
+    btn.addEventListener("click", () => { if (onPick) onPick(p.id); });
+    wrap.appendChild(btn);
+  });
+}
+
+/** Mark the mode the verdict on screen was checked in. */
+export function setResultModeSelected(profileId) {
+  document.querySelectorAll("#resultModePills .mode-pill").forEach(btn => {
+    const on = btn.dataset.profile === profileId;
+    btn.classList.toggle("mode-pill--active", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+}
+
+/** True for a known mode id. */
+export function isProfileId(id) {
+  return PROFILES.some(p => p.id === id);
 }
 
 // Re-export for convenience

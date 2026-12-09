@@ -4,9 +4,9 @@
  * verdictcopy.js, shared with the iOS app.
  */
 
-import { show, hide, toggle, setLoading, clearMessage, showMessage, showFreeScanBanner } from "./ui.js";
+import { show, hide, toggle, setLoading, clearMessage, showMessage, showFreeScanBanner, clearFreeScanBanner } from "./ui.js";
 import { fetchWithTimeout, getApiBase, getClientId, reportClientEvent, REQUEST_TIMEOUT_MS, ENDPOINTS } from "./api.js";
-import { getActiveProfile, PROFILES } from "./profile.js";
+import { getActiveProfile, setResultModeSelected, isProfileId, PROFILES } from "./profile.js";
 import { STATUS_META, REASON_LABELS, MESSAGES, VERDICT_FAILSAFE_MS } from "./config.js";
 import { normalizeBarcode, pickLookupBarcode, isValidBarcode as isValidBarcodeUtil } from "../barcode.js";
 // Anonymous free-scan accounting — DOM-free policy module, unit-tested.
@@ -18,7 +18,8 @@ import {
 import { verdictCaveat, hasIngredientEvidence } from "./confidence.js";
 // The words on the card: shared wording with the iOS VerdictCard.
 import {
-  buildSummary, buildSpokenVerdict, findingGroups, cleanLine, profileLabelFor, NEXT_STEP_UNCLEAR,
+  buildSummary, buildSpokenVerdict, findingGroups, cleanLine, profileLabelFor, tidyIngredientsText,
+  NEXT_STEP_UNCLEAR,
 } from "./verdictcopy.js";
 import { describeManualBarcode, hasWrongCheckDigit } from "./manualhelp.js";
 import { showCommunitySection, hideCommunitySection } from "./community.js";
@@ -63,12 +64,15 @@ let _state = null;
 let _openAuthModalFn = null;
 let _renderHistoryFn = null;
 let _onNeedConsentFn = null;
+let _onRecheckInModeFn = null;
 
-export function initVerdict({ state, openAuthModal, renderHistory, onNeedConsent }) {
+export function initVerdict({ state, openAuthModal, renderHistory, onNeedConsent, onRecheckInMode }) {
   _state = state;
   _openAuthModalFn = openAuthModal;
   _renderHistoryFn = renderHistory;
   _onNeedConsentFn = onNeedConsent || null;
+  // Re-check the product on screen in a given mode (app.js owns that flow).
+  _onRecheckInModeFn = onRecheckInMode || null;
   // The static answer-card markup from index.html, captured before anything
   // renders into it, so it can be put back after the loading skeleton.
   const card = document.getElementById("verdictCard");
@@ -98,13 +102,32 @@ function showShareToast(msg, ms = 3000) {
   }, ms);
 }
 
-async function handleShare(barcode, status, productName, brand, reasons, explain) {
-  return _handleShare(barcode, status, productName, brand, reasons, {
-    statusMeta: STATUS_META,
-    profileId: getActiveProfile(),
-    onToast: showShareToast,
-    explain: explain || "",
-  });
+/**
+ * Share what the card says: product, status word, the mode the verdict was
+ * checked in, and the card's own summary sentence. Built from the verdict on
+ * screen, never from the server's stacked "explain" strings or the mode that
+ * happens to be selected in the header.
+ */
+export function shareDetailsFor(data, profileId, barcode) {
+  const status = STATUS_META[data?.status] ? data.status : "UNKNOWN";
+  return {
+    barcode,
+    status,
+    statusLabel: STATUS_META[status].label,
+    profileId,
+    modeLabel: profileLabelFor(profileId),
+    summary: buildSummary(data, profileId)[0] || "",
+    productName: sanitizeText(data?.product_name) || "",
+    brand: sanitizeText(data?.brand) || "",
+  };
+}
+
+async function handleShare() {
+  if (!_state.displayedData || !_state.currentBarcode) return;
+  return _handleShare(
+    shareDetailsFor(_state.displayedData, _state.displayedProfile, _state.currentBarcode),
+    { onToast: showShareToast },
+  );
 }
 
 // ── Manual input validation ─────────────────────────────────────────────────
@@ -157,7 +180,9 @@ export function updateManualState() {
   // Green only for "looks good": never for a wrong check digit.
   manualHelp.classList.toggle("field-help-ok", valid && !isError && !hasWrongCheckDigit(result.cleaned));
   manualInput.setAttribute("aria-invalid", isError ? "true" : "false");
-  if (checkBtn) checkBtn.disabled = !valid || _state.inFlight;
+  // Offline there is nothing to check a typed number against.
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+  if (checkBtn) checkBtn.disabled = !valid || _state.inFlight || offline;
 
   return valid;
 }
@@ -416,6 +441,10 @@ export function hideResult() {
   document.getElementById("verdictNotes")?.replaceChildren();
   document.getElementById("confidenceNote")?.replaceChildren();
   document.getElementById("summaryMore")?.replaceChildren();
+  clearFreeScanBanner();
+  hide(document.getElementById("resultModeBar"));
+  const compareNote = document.getElementById("modeCompareNote");
+  if (compareNote) compareNote.textContent = "";
   document.getElementById("ingredientRows")?.replaceChildren();
   if (dataSourceBadge) dataSourceBadge.textContent = "";
   const metaLine = document.getElementById("productMetaText");
@@ -430,6 +459,7 @@ export function hideResult() {
   _state.displayedSource = "";
   _state.displayedProfile = "";
   _state.displayedData = null;
+  _state.displayedOpts = null;
 }
 
 // UI cleanup shared by every outcome (success, not-found, error, rate-limit).
@@ -468,6 +498,7 @@ export function updateFreeScanHint() {
   if (used === 0) {
     el.textContent = `${FREE_SCAN_LIMIT} free scans a day. Sign in to keep scanning after that.`;
   } else if (left === 0) {
+    // Hidden by CSS while the wall notice is showing: one message, not two.
     el.textContent = "No free scans left today. Sign in to keep scanning, or come back tomorrow.";
   } else {
     el.textContent = `${left} free scan${left === 1 ? "" : "s"} left today.`;
@@ -475,42 +506,92 @@ export function updateFreeScanHint() {
   show(el);
 }
 
+/** The verdict on screen right now, so it can be put back if a lookup is refused. */
+function snapshotResult() {
+  if (!_state.displayedData || !_state.currentBarcode) return null;
+  if (_state.displayedSource === "notfound") return null;
+  return {
+    data: _state.displayedData,
+    opts: {
+      ...(_state.displayedOpts || {}),
+      barcode: _state.currentBarcode,
+      profile: _state.displayedProfile,
+      source: _state.displayedSource,
+    },
+  };
+}
+
+export const FREE_LIMIT_MSG =
+  `You've used today's ${FREE_SCAN_LIMIT} free scans. Sign in to keep scanning, or come back tomorrow.`;
+const FREE_LIMIT_STILL_FREE = "The examples and anything you checked today still open for free.";
+
 /**
  * The daily limit was hit. Stop the camera FIRST: it used to keep decoding
- * and re-open the sign-in sheet every ~1.2s. Then clear the previous
- * product's verdict so it can't be mistaken for the new scan, and leave a
- * plain inline explanation with a Sign in button in the scan card.
+ * and re-open the sign-in sheet every ~1.2s.
+ *
+ * This is an inline wall, in the scan card where the person just acted: one
+ * plain message with a Sign in button. It does NOT open the sign-in sheet by
+ * itself. Opening that sheet loads Google's sign-in scripts, which may only
+ * happen when the user taps a Sign in control (privacy.html says so). And it
+ * does NOT clear the result the person was reading: a lookup that never
+ * reached the screen leaves the screen as it was.
+ *
+ * @param {object} [opts]
+ * @param {string} [opts.message]   the server's own wording, when it sent one
+ * @param {string} [opts.sharedBarcode] set when a shared link was refused, so
+ *        the wall can say what it is standing in front of (the server sends
+ *        no product name with a refusal)
+ * @param {object} [opts.previous]  snapshotResult() taken before the lookup
  */
-export function renderFreeLimitReached({ openAuth = true } = {}) {
+export function renderFreeLimitReached({ message = "", sharedBarcode = "", previous = null } = {}) {
   stopScanning(_state);
   clearFailsafe();
   _state.scanLocked = false;
   _state.inFlight = false;
-  clearSkeletonAndResult();
-  clearMessage();
   setLoading(false, "Looking up product…", isManualValid);
   hide(document.getElementById("cameraArea"));
-  hide(document.getElementById("newScanBtn"));
-  show(document.getElementById("scanTriggerArea"));
+
+  // Only a loading skeleton is removed. If the lookup had already replaced a
+  // result with the skeleton, that result is put back.
+  const verdictCard = document.getElementById("verdictCard");
+  if (verdictCard?.classList.contains("verdict-skeleton-wrap")) {
+    if (previous) renderResult(previous.data, { ...previous.opts, restore: true });
+    else clearSkeletonAndResult();
+  }
+  clearMessage();
+  const resultShowing = !document.getElementById("resultSection")?.classList.contains("hidden");
+  if (!resultShowing) {
+    hide(document.getElementById("newScanBtn"));
+    show(document.getElementById("scanTriggerArea"));
+  }
+
+  const core = message || FREE_LIMIT_MSG;
+  const text = [
+    sharedBarcode ? `Someone shared a product with you (barcode ${sharedBarcode}).` : "",
+    core,
+    FREE_LIMIT_STILL_FREE,
+  ].filter(Boolean).join(" ");
 
   const box = document.createElement("div");
   box.className = "limit-notice";
   const p = document.createElement("p");
-  p.textContent = `You've used today's ${FREE_SCAN_LIMIT} free scans. Sign in to keep scanning, or come back tomorrow.`;
+  p.textContent = text;
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "btn btn-primary btn-sm limit-signin-btn";
   btn.textContent = "Sign in";
+  // This tap is the user's intent to sign in: the one place the sheet opens.
   btn.addEventListener("click", () => _openAuthModalFn?.("Sign in to keep scanning"));
   box.append(p, btn);
   showMessage({ variant: "warn", domContent: box });
+  const messageBox = document.getElementById("messageBox");
+  try { messageBox?.scrollIntoView({ block: "center", behavior: "auto" }); } catch { /* older browsers */ }
 
   const scanStatus = document.getElementById("scanStatus");
   if (scanStatus) scanStatus.textContent = "Today's free scans are used up.";
   updateFreeScanHint();
   updateManualState();
-  announce(`You've used today's ${FREE_SCAN_LIMIT} free scans. Sign in to keep scanning, or come back tomorrow.`);
-  if (openAuth) _openAuthModalFn?.("Sign in to keep scanning");
+  announce(text);
 }
 
 // Count one scan against the anonymous free-scan allowance.
@@ -521,11 +602,13 @@ export function renderFreeLimitReached({ openAuth = true } = {}) {
 // (demo examples, mode re-checks, Recent-scans refreshes) never count locally;
 // if the server sends its own number we still mirror it, since the server is
 // the source of truth.
-export function countFreeScan(serverRemaining = null, { exempt = false } = {}) {
+export function countFreeScan(serverRemaining = null, { exempt = false, quiet = false } = {}) {
   if (Auth.isSignedIn()) return;
   if (exempt && serverRemaining == null) { updateFreeScanHint(); return; }
   const remaining = recordServerLookup(serverRemaining);
-  if (!exempt && remaining < FREE_SCAN_LIMIT) {
+  // quiet: the count is recorded but there is no result on screen to put the
+  // note under (the lookup is being re-run in another mode).
+  if (!exempt && !quiet && remaining < FREE_SCAN_LIMIT) {
     showFreeScanBanner(remaining, _openAuthModalFn);
   }
   updateFreeScanHint();
@@ -579,17 +662,28 @@ export function renderResult(data, opts = {}) {
   hideResult();
 
   const source = opts.source || "live";
-  const profileId = opts.profile || getActiveProfile();
+  // The mode this verdict was CHECKED in. Every caller passes it; falling
+  // back to the active mode is only for a caller that has none to give.
+  // Re-reading the active mode here is how an Everyday answer once rendered
+  // (and was cached and saved) as "Jain-friendly, Temple mode".
+  const profileId = isProfileId(opts.profile) ? opts.profile : getActiveProfile();
   const status = STATUS_META[data.status] ? data.status : "UNKNOWN";
   const meta = STATUS_META[status];
   const barcode = String(data.barcode || opts.barcode || "");
+  // restore: putting back a result that a refused lookup had replaced with the
+  // loading skeleton. Not a new result: no buzz, no scroll, no history row.
+  const restore = opts.restore === true;
   _state.currentBarcode = barcode;
   _state.displayedSource = source;
   _state.displayedProfile = profileId;
   _state.displayedData = data;
+  _state.displayedOpts = {
+    savedAt: opts.savedAt, savedReason: opts.savedReason,
+    linkProfile: opts.linkProfile, enteredBarcode: opts.enteredBarcode,
+  };
 
   // Haptic feedback
-  if (navigator.vibrate) {
+  if (navigator.vibrate && !restore) {
     const haptics = { GREEN: [30], YELLOW: [30, 50, 30], ORANGE: [30, 50, 30], RED: [80] };
     const pattern = haptics[status];
     if (pattern) try { navigator.vibrate(pattern); } catch {}
@@ -612,14 +706,18 @@ export function renderResult(data, opts = {}) {
   const confidenceNoteEl = document.getElementById("confidenceNote");
 
   show(resultSection);
-  scrollVerdictIntoView();
+  if (!restore) scrollVerdictIntoView();
   verdictCard.className = `verdict verdict-${status}`;
   verdictCard.removeAttribute("aria-label");
 
   // ── 1. Answer: product, status word, one plain sentence ──────────────────
   show(productDetails);
   productNameText.textContent = sanitizeText(data.product_name) || "Unnamed product";
-  productMetaText.textContent = [sanitizeText(data.brand), barcode].filter(Boolean).join(" · ");
+  // Show the number the person typed or scanned. The server may hold the same
+  // product under a shorter form (a 13-digit entry stored as 12 digits), and
+  // a different number on the card reads as a different product.
+  const shownBarcode = sameBarcode(opts.enteredBarcode, barcode) ? String(opts.enteredBarcode) : barcode;
+  productMetaText.textContent = [sanitizeText(data.brand), shownBarcode].filter(Boolean).join(" · ");
 
   verdictIcon.innerHTML = meta.icon; // hardcoded SVG from config.js
   statusLabel.textContent = meta.label;
@@ -629,6 +727,13 @@ export function renderResult(data, opts = {}) {
   const summary = buildSummary(data, profileId);
   explainText.textContent = summary[0] || "";
   renderSummaryMore(summary.slice(1), status);
+
+  // The four modes again, right under the answer, with this verdict's mode
+  // selected, and a line that says how the answer compares after a switch.
+  setResultModeSelected(profileId);
+  show(document.getElementById("resultModeBar"));
+  renderModeCompare(opts.compare, barcode, status, profileId);
+  renderLinkModeNote(verdictNotes, opts.linkProfile, profileId);
 
   const hasEvidence = hasIngredientEvidence(data);
 
@@ -662,8 +767,9 @@ export function renderResult(data, opts = {}) {
   // UNKNOWN gets a dedicated explanation panel, not an error message.
   renderUnknownGuidance(status === "UNKNOWN");
 
-  // ── 3. Detail: the label as printed, behind a toggle ─────────────────────
-  const rawText = sanitizeText(data.ingredients_text);
+  // ── 3. Detail: the ingredient list we hold, behind a toggle ──────────────
+  // Readable, not rewritten: markup characters removed, ALL CAPS lowered.
+  const rawText = tidyIngredientsText(sanitizeText(data.ingredients_text));
   ingredientsText.textContent = rawText;
   ingredientRaw.open = false;
   toggle(ingredientRaw, rawText !== "");
@@ -688,14 +794,14 @@ export function renderResult(data, opts = {}) {
   }
 
   // Community verification
-  showCommunitySection(_state.currentBarcode, data.community || null, status);
+  showCommunitySection(_state.currentBarcode, data.community || null, status, profileId);
 
   // Alternatives: a SINGLE surface. Fires only on a RED/ORANGE/YELLOW reject;
   // on GREEN/UNKNOWN it renders nothing. Not for an offline saved result.
   if (source !== "saved") {
     fetchAndRenderAlternatives(
       _state.currentBarcode, data.status, _state.requestId,
-      () => _state.requestId
+      () => _state.requestId, profileId,
     );
   }
   Monetization.hide();
@@ -705,7 +811,7 @@ export function renderResult(data, opts = {}) {
 
   // History push. A saved entry being re-shown is not a new scan: pushing it
   // would stamp it "just now" and lose what we stored.
-  if (source !== "saved" && _state.currentBarcode) {
+  if (source !== "saved" && !restore && _state.currentBarcode) {
     historyPush({
       barcode: _state.currentBarcode,
       status: status,
@@ -718,6 +824,8 @@ export function renderResult(data, opts = {}) {
         brand: data.brand, reasons: data.reasons, barcode: data.barcode || _state.currentBarcode,
         confidence: data.confidence, exactness: data.exactness,
         data_source: data.data_source, verified: data.verified,
+        // The mode this answer was checked in, stored WITH the answer.
+        profile: profileId,
         // Kept so an offline replay can show the real breakdown instead of a
         // false "no ingredient data" warning.
         ingredient_categories: data.ingredient_categories || null,
@@ -729,27 +837,68 @@ export function renderResult(data, opts = {}) {
   // Saved banner
   savedNote.textContent = data.saved ? "✓ Saved for future scans" : "";
 
-  // Share button
-  if (shareBtn && _state.currentBarcode) {
-    shareBtn.dataset.barcode = _state.currentBarcode;
-    shareBtn.dataset.status = status;
-    shareBtn.dataset.name = data.product_name || "";
-    shareBtn.dataset.brand = data.brand || "";
-    shareBtn.dataset.reasons = JSON.stringify(data.reasons || []);
-    shareBtn.dataset.explain = data.explain || "";
-    show(shareBtn);
-  }
+  // Share button: what is shared is built from the verdict on screen at the
+  // moment of the tap (see handleShare), not stashed here.
+  if (shareBtn && _state.currentBarcode) show(shareBtn);
 
   presentOutcome();
   // NOTE: free scans are NOT counted here. Rendering is also how cached
   // history entries and community submissions reach the screen; only a real
   // server lookup in fetchVerdict() counts (see countFreeScan).
 
-  // One spoken sentence: product, status, the same summary the eye reads.
-  announce(
-    buildSpokenVerdict(data, profileId, meta.label) +
-    (source === "saved" ? " Saved result, may be out of date." : "")
-  );
+  // One spoken sentence: product, status, the same summary and evidence note
+  // the eye reads.
+  if (!restore) {
+    announce(
+      buildSpokenVerdict(data, profileId, meta.label, caveat?.textContent || "") +
+      (source === "saved" ? " Saved result, may be out of date." : "")
+    );
+  }
+}
+
+/** True when two barcodes are the same number apart from leading zeros. */
+function sameBarcode(a, b) {
+  const strip = (v) => String(v ?? "").replace(/\D/g, "").replace(/^0+/, "");
+  return !!strip(a) && strip(a) === strip(b);
+}
+
+/**
+ * After a mode switch on the same product: say whether the answer changed.
+ * When it did not, only the small mode line differs and nothing else says the
+ * re-check happened.
+ */
+function renderModeCompare(compare, barcode, status, profileId) {
+  const el = document.getElementById("modeCompareNote");
+  if (!el) return;
+  el.textContent = "";
+  if (!compare || !sameBarcode(compare.barcode, barcode)) return;
+  if (!compare.profile || compare.profile === profileId || !STATUS_META[compare.status]) return;
+  const prevMode = profileLabelFor(compare.profile);
+  el.textContent = compare.status === status
+    ? `Same result as in ${prevMode} mode.`
+    : `In ${prevMode} mode this was: ${STATUS_META[compare.status].label}.`;
+}
+
+/**
+ * A shared link is shown in the SENDER'S mode for that view only; the
+ * reader's saved mode is left alone. Say so, with one tap to see it in theirs.
+ */
+function renderLinkModeNote(container, linkProfile, profileId) {
+  if (!container || !linkProfile || linkProfile !== profileId) return;
+  const mine = getActiveProfile();
+  if (mine === profileId) return;
+  const box = document.createElement("div");
+  box.className = "verdict-caveat verdict-caveat--info link-mode-note";
+  box.setAttribute("role", "note");
+  const t = document.createElement("span");
+  t.textContent = `Shown in ${profileLabelFor(profileId)} mode, from the link. Your mode is ${profileLabelFor(mine)}.`;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn btn-ghost btn-sm link-mode-btn";
+  btn.textContent = `Show in ${profileLabelFor(mine)} mode`;
+  btn.addEventListener("click", () => _onRecheckInModeFn?.(mine));
+  box.append(t, btn);
+  container.appendChild(box);
 }
 
 export function renderNotFound(barcode) {
@@ -853,6 +1002,10 @@ export function renderError(message) {
 }
 
 function showSavedEntry(entry, reason) {
+  // A lookup that falls back to a saved entry is over: nothing still in
+  // flight may replace it.
+  ++_state.requestId;
+  clearFailsafe();
   displayVerdictData(entry.verdictData, entry.barcode, {
     source: "saved", savedAt: entry.ts, profile: entry.profile, savedReason: reason,
   });
@@ -871,6 +1024,18 @@ export function triggerManualBarcode(barcode) {
 // ── Main fetch verdict ──────────────────────────────────────────────────────
 
 /**
+ * Look a barcode up and show the answer.
+ *
+ * THE MODE IS READ ONCE. `profile` is captured at the top and is the only
+ * mode this lookup knows: it goes in the request, both cache keys, the card,
+ * the history entry, the alternatives request and the share link. Nothing
+ * below may call getActiveProfile() to label a response. It used to, so a
+ * mode tap while a lookup was loading showed (and cached, and saved) the old
+ * mode's answer under the new mode's name: a reproducible fake green.
+ *
+ * If the active mode has changed by the time the answer arrives, the answer
+ * is not shown. The lookup is run again in the new mode (free: same product).
+ *
  * @param {string} rawBarcode
  * @param {string|null} symbologyHint
  * @param {object} [opts]
@@ -880,10 +1045,17 @@ export function triggerManualBarcode(barcode) {
  * @param {object} [opts.savedEntry] Recent-scans entry to fall back to when we
  *        can't check live (offline / out of free scans), shown labelled.
  * @param {Function} [opts.onNotFound] handle a 404 instead of the not-found panel.
+ * @param {string} [opts.profile]   check in THIS mode for this view only,
+ *        whatever mode is active (a shared link carries the sender's mode).
+ * @param {boolean} [opts.shared]   opened from a shared link: ask the server
+ *        even when the local mirror says today's free scans are used, and if
+ *        the server refuses, say what the wall is standing in front of.
+ * @param {object} [opts.compare]   {barcode, status, profile} of the verdict
+ *        this one replaces after a mode switch, for the "Same result" line.
  */
 export async function fetchVerdict(rawBarcode, symbologyHint = null, opts = {}) {
   opts = opts || {};
-  const { exempt = false, savedEntry = null, onNotFound = null } = opts;
+  const { exempt = false, savedEntry = null, onNotFound = null, shared = false, compare = null } = opts;
 
   // Article 9 gate: judging a product against the user's dietary mode is
   // special-category processing. Without essential consent, no verdict request
@@ -908,17 +1080,31 @@ export async function fetchVerdict(rawBarcode, symbologyHint = null, opts = {}) 
   }
   _state.lastLookup = { barcode: rawBarcode, symbologyHint, opts };
 
-  const savedUsable = !!(savedEntry?.verdictData && savedEntry.profile === getActiveProfile());
+  // The one and only read of the mode for this lookup.
+  const pinned = isProfileId(opts.profile);
+  const profile = pinned ? opts.profile : getActiveProfile();
+  // What every render of this lookup carries.
+  const view = {
+    profile,
+    linkProfile: pinned ? profile : undefined,
+    enteredBarcode: String(rawBarcode ?? "").replace(/\D/g, ""),
+    compare,
+  };
+
+  const savedUsable = !!(savedEntry?.verdictData && savedEntry.profile === profile);
 
   // Instant re-scan: check session cache (costs nothing, so before the gate).
-  const cacheKey = `${barcode}:${getActiveProfile()}`;
+  const cacheKey = `${barcode}:${profile}`;
   const cached = _verdictCache.get(cacheKey);
   if (cached && (Date.now() - cached._cachedAt) < 86400000) {
     _verdictCache.delete(cacheKey);
     _verdictCache.set(cacheKey, { ...cached, _cachedAt: Date.now() });
+    // A cache hit answers at once and supersedes any lookup still in flight.
+    ++_state.requestId;
+    clearFailsafe();
     _state.scanLocked = true;
     clearMessage();
-    displayVerdictData(cached, barcode, { source: "cache" });
+    displayVerdictData(cached, barcode, { ...view, source: "cache" });
     return;
   }
 
@@ -930,10 +1116,15 @@ export async function fetchVerdict(rawBarcode, symbologyHint = null, opts = {}) 
     return;
   }
 
-  if (!exempt && isFreeScanBlocked()) {
+  // A shared link is always put to the server: the local mirror must not wall
+  // off a product someone was sent before it has even been asked for.
+  if (!exempt && !shared && isFreeScanBlocked()) {
     renderFreeLimitReached();
     return;
   }
+
+  // Kept so a refused lookup can put back what the reader was looking at.
+  const previous = snapshotResult();
 
   const reqId = ++_state.requestId;
   _state.inFlight = true;
@@ -952,7 +1143,7 @@ export async function fetchVerdict(rawBarcode, symbologyHint = null, opts = {}) 
   try {
     const url = new URL(`${getApiBase()}${ENDPOINTS.verdict}`);
     url.searchParams.set("barcode", barcode);
-    url.searchParams.set("profile", getActiveProfile());
+    url.searchParams.set("profile", profile);
     // Optional symbology hint: lets the backend tell a genuine EAN-8 from a
     // compressed UPC-E. A backend that does not know the parameter ignores it.
     if (symbology && symbology !== "unknown") {
@@ -998,24 +1189,63 @@ export async function fetchVerdict(rawBarcode, symbologyHint = null, opts = {}) 
           updateFreeScanHint();
           return;
         }
-        renderFreeLimitReached();
+        renderFreeLimitReached({
+          message: typeof data.message === "string" ? data.message : "",
+          sharedBarcode: shared ? barcode : "",
+          previous,
+        });
         return;
       }
+      // An expired session. The sheet is not opened for them: the notice
+      // carries a Sign in button, and that tap is what loads sign-in.
       clearSkeletonAndResult();
       presentOutcome();
-      showMessage({ variant: "warn", message: "Your sign-in has expired. Please sign in again." });
-      _openAuthModalFn?.("Please sign in again to keep scanning");
+      const box = document.createElement("div");
+      box.className = "limit-notice limit-notice--expired";
+      const p = document.createElement("p");
+      p.textContent = "Your sign-in has expired. Please sign in again.";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn btn-primary btn-sm limit-signin-btn";
+      btn.textContent = "Sign in";
+      btn.addEventListener("click", () => _openAuthModalFn?.("Please sign in again to keep scanning"));
+      box.append(p, btn);
+      showMessage({ variant: "warn", domContent: box });
       return;
     }
 
     if (resp.ok) {
-      const ck = `${barcode}:${getActiveProfile()}`;
+      // The answer must be for the mode that was asked for.
+      if (isProfileId(data.profile) && data.profile !== profile) {
+        renderError(MESSAGES.genericError);
+        reportClientEvent("api_error", {
+          error_code: "profile_mismatch",
+          error_msg: `asked ${profile}, got ${data.profile}`,
+          response_ms: Date.now() - tStart,
+        });
+        return;
+      }
+
+      const ck = `${barcode}:${profile}`;
       _verdictCache.set(ck, { ...data, _cachedAt: Date.now() });
       if (_verdictCache.size > 50) {
         const oldest = _verdictCache.keys().next().value;
         _verdictCache.delete(oldest);
       }
-      renderResult(data, { barcode, source: "live" });
+
+      // The mode was changed while this was loading. The answer is correct
+      // for `profile` and is kept in the cache under that mode, but it is not
+      // what the person is now asking, so it is not shown: check again in the
+      // mode they chose. Same product, so it costs nothing.
+      if (!pinned && getActiveProfile() !== profile) {
+        countFreeScan(readServerScansRemaining(resp, data), { exempt, quiet: true });
+        clearFailsafe();
+        _state.inFlight = false;
+        _state.scanLocked = false;
+        return fetchVerdict(rawBarcode, symbologyHint, { ...opts, exempt: true, compare: null });
+      }
+
+      renderResult(data, { ...view, barcode, source: "live" });
       // A real server lookup: the only thing that costs a free scan.
       countFreeScan(readServerScansRemaining(resp, data), { exempt });
       if (scanStatus) scanStatus.textContent = `Scan complete: ${barcode}`;
@@ -1073,11 +1303,7 @@ export async function fetchVerdict(rawBarcode, symbologyHint = null, opts = {}) 
 // ── Bind share button ───────────────────────────────────────────────────────
 
 export function bindShareEvent() {
-  const shareBtn = document.getElementById("shareBtn");
-  shareBtn?.addEventListener("click", () => {
-    const { barcode, status, name, brand, reasons, explain } = shareBtn.dataset;
-    if (barcode) handleShare(barcode, status, name, brand, JSON.parse(reasons || "[]"), explain);
-  });
+  document.getElementById("shareBtn")?.addEventListener("click", () => { handleShare(); });
 }
 
 // ── Export free scan utilities ───────────────────────────────────────────────

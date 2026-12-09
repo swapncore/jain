@@ -5,8 +5,9 @@
  */
 import { describe, it, expect } from "vitest";
 import {
-  buildSummary, buildSpokenVerdict, tidyIngredient, itemsAt, findingGroups, cleanLine,
-  joinList, profileLabelFor, CONFIDENCE_NOTE, CONFIDENCE_NOTE_NO_LIST, NEXT_STEP_UNCLEAR,
+  buildSummary, buildSpokenVerdict, tidyIngredient, tidyIngredientsText, itemsAt, findingGroups,
+  cleanLine, joinList, profileLabelFor, alliumPhrase, alcoholPhrase, unidentifiedNote,
+  CONFIDENCE_NOTE, CONFIDENCE_NOTE_NO_LIST, NEXT_STEP_UNCLEAR,
 } from "../src/verdictcopy.js";
 import { verdictCaveat } from "../src/confidence.js";
 
@@ -49,13 +50,39 @@ const TWIX = {
   ingredient_categories: { RED: [], ORANGE: [], YELLOW: [], GREEN: ["sugar", "wheat flour", "palm fat"], UNKNOWN: [] },
 };
 const TWIX_TEMPLE = { ...TWIX, status: "YELLOW", reasons: ["ALCOHOL"] };
+// The real Temple response: the only flagged ingredient is vanilla extract,
+// with the pack's allergen sentence glued to it by the source data.
+const TWIX_TEMPLE_REAL = {
+  ...TWIX, status: "YELLOW", reasons: ["ALCOHOL"],
+  ingredient_categories: {
+    RED: [], ORANGE: [], UNKNOWN: [],
+    YELLOW: ["natural vanilla extract. may contain hazelnuts and almonds"],
+    GREEN: ["sugar", "wheat flour", "palm fat"],
+  },
+};
+const MAGGI = {
+  status: "YELLOW", confidence: "HIGH", reasons: ["ONION_GARLIC"],
+  ingredients_text: "Tomato paste, sugar, lodized salt, dehydrated onion, dried garlic, thickeners (1422 & 415)",
+  ingredient_categories: {
+    RED: [], ORANGE: [], YELLOW: ["Dehydrated onion", "Dried garlic"],
+    GREEN: ["Tomato paste", "Sugar"], UNKNOWN: ["Thickeners (1422 & 415)"],
+  },
+};
+const POMMES = {
+  status: "YELLOW", confidence: "HIGH", reasons: ["ONION_GARLIC", "AMBIGUOUS_FLAVOR"],
+  ingredients_text: "Speisesalz, Paprika edelsüß, Zucker, Zwiebeln, Aroma, Trennmittel, Siliciumdioxid.",
+  ingredient_categories: {
+    RED: [], ORANGE: ["Aroma"], YELLOW: ["Zwiebeln"],
+    GREEN: ["Speisesalz", "Paprika edelsüß", "Zucker"], UNKNOWN: ["Trennmittel", "Siliciumdioxid"],
+  },
+};
 const UNKNOWN = { status: "UNKNOWN", confidence: "LOW", reasons: [], ingredients_text: "", ingredient_categories: null };
 
 describe("buildSummary (same sentences as iOS)", () => {
   it("YELLOW names what is not allowed, in which mode, then the undeclared note", () => {
     expect(buildSummary(BALAJI, "temple_mode")).toEqual([
-      "Contains onion or garlic, and root vegetables, not allowed in Temple mode.",
-      "A few other ingredients have an undeclared source.",
+      "Contains onion and garlic, and root vegetables, not allowed in Temple mode.",
+      "Two other ingredients have an undeclared source.",
     ]);
     expect(buildSummary(TWIX_TEMPLE, "temple_mode")).toEqual([
       "Contains alcohol, not allowed in Temple mode.",
@@ -105,6 +132,136 @@ describe("buildSummary (same sentences as iOS)", () => {
   });
 });
 
+describe("alliumPhrase (what 'onion or garlic' should really say)", () => {
+  it("names onion, garlic or both from the flagged ingredients", () => {
+    expect(alliumPhrase(MAGGI)).toBe("onion and garlic");
+    expect(alliumPhrase({ ingredient_categories: { YELLOW: ["Onion powder"] } })).toBe("onion");
+    expect(alliumPhrase({ ingredient_categories: { YELLOW: ["dried garlic"] } })).toBe("garlic");
+    expect(alliumPhrase(BALAJI)).toBe("onion and garlic");
+  });
+
+  it("reads the common label languages", () => {
+    expect(alliumPhrase(POMMES)).toBe("onion");
+    expect(alliumPhrase({ ingredient_categories: { YELLOW: ["Knoblauch"] } })).toBe("garlic");
+    expect(alliumPhrase({ ingredient_categories: { YELLOW: ["cebolla", "ajo"] } })).toBe("onion and garlic");
+  });
+
+  it("names another allium when that is what the label lists", () => {
+    expect(alliumPhrase({ ingredient_categories: { YELLOW: ["Leek (4%)"] } })).toBe("leek");
+  });
+
+  it("falls back to the full list, then to 'onion or garlic' when unclear", () => {
+    expect(alliumPhrase({ ingredients_text: "rice, garlic salt" })).toBe("garlic");
+    expect(alliumPhrase({ ingredient_categories: { YELLOW: ["Spice mix"] }, ingredients_text: "rice, spice mix" }))
+      .toBe("onion or garlic");
+    expect(alliumPhrase({})).toBe("onion or garlic");
+    expect(alliumPhrase(null)).toBe("onion or garlic");
+  });
+
+  it("does not read 'no onion, no garlic' as an ingredient", () => {
+    expect(alliumPhrase({ ingredients_text: "No onion, no garlic. Rice flour, salt, spices" })).toBe("onion or garlic");
+    expect(alliumPhrase({ ingredients_text: "onion-free seasoning, garlic powder" })).toBe("garlic");
+  });
+
+  it("is used by the summary sentence", () => {
+    expect(buildSummary(MAGGI, "everyday_jain")).toEqual([
+      "Contains onion and garlic, not allowed in Everyday mode.",
+    ]);
+    expect(buildSummary(POMMES, "everyday_jain")).toEqual([
+      "Contains onion, not allowed in Everyday mode.",
+      "One other ingredient has an undeclared source.",
+    ]);
+    expect(buildSummary({ status: "YELLOW", reasons: ["ONION_GARLIC"] }, "everyday_jain")).toEqual([
+      "Contains onion or garlic, not allowed in Everyday mode.",
+    ]);
+  });
+});
+
+describe("alcoholPhrase (vanilla extract is named, with the reason)", () => {
+  it("says vanilla extract when that is the only alcohol finding", () => {
+    expect(alcoholPhrase(TWIX_TEMPLE_REAL)).toBe("vanilla extract, which is made with alcohol");
+    expect(alcoholPhrase(TWIX_TEMPLE_REAL, { short: true })).toBe("vanilla extract (made with alcohol)");
+    expect(buildSummary(TWIX_TEMPLE_REAL, "temple_mode")).toEqual([
+      "Contains vanilla extract, which is made with alcohol, not allowed in Temple mode.",
+    ]);
+  });
+
+  it("stays 'alcohol' when alcohol is named, or the ingredient cannot be identified", () => {
+    expect(alcoholPhrase({ ingredient_categories: { YELLOW: ["vanilla extract", "rum"] } })).toBe("alcohol");
+    expect(alcoholPhrase({ ingredient_categories: { YELLOW: ["white wine"] } })).toBe("alcohol");
+    expect(alcoholPhrase(TWIX_TEMPLE)).toBe("alcohol");
+    expect(alcoholPhrase(null)).toBe("alcohol");
+  });
+
+  it("uses the short form inside a longer list", () => {
+    expect(buildSummary({
+      status: "YELLOW", reasons: ["ONION_GARLIC", "ALCOHOL"],
+      ingredient_categories: { YELLOW: ["onion", "vanilla extract"] },
+    }, "temple_mode")).toEqual([
+      "Contains onion and vanilla extract (made with alcohol), not allowed in Temple mode.",
+    ]);
+  });
+});
+
+describe("tidyIngredient: display tidying never changes the ingredient", () => {
+  it("drops an allergen sentence glued to the ingredient", () => {
+    expect(tidyIngredient("natural vanilla extract. may contain hazelnuts and almonds", "YELLOW"))
+      .toBe("Natural vanilla extract");
+    expect(tidyIngredient("natural flavor. contains: wheat", "ORANGE")).toBe("Natural flavor");
+    expect(tidyIngredient("milk chocolate (may contain soy)", "GREEN")).toBe("Milk chocolate");
+    expect(itemsAt(TWIX_TEMPLE_REAL, "YELLOW")).toEqual(["Natural vanilla extract"]);
+  });
+
+  it("keeps ingredients that merely use the word 'contains'", () => {
+    expect(tidyIngredient("contains less than 2% of natural flavor", "GREEN"))
+      .toBe("Contains less than 2% of natural flavor");
+    expect(tidyIngredient("Vit. C", "GREEN")).toBe("Vit. C");
+  });
+
+  it("keeps the text when the whole chunk is an allergen statement", () => {
+    expect(tidyIngredient("may contain traces of egg", "RED")).toBe("May contain traces of egg");
+  });
+
+  it("removes markup, asterisks and hanging brackets, and SHOUTING", () => {
+    expect(tidyIngredient("**SEASONING [", "YELLOW")).toBe("Seasoning");
+    expect(tidyIngredient("_milk_ powder*", "GREEN")).toBe("Milk powder");
+    expect(tidyIngredient("<b>WHEAT</b> FLOUR", "GREEN")).toBe("Wheat flour");
+    expect(tidyIngredient("Emulsifier (soy lecithin", "GREEN")).toBe("Emulsifier (soy lecithin)");
+    expect(tidyIngredient("ÜBERZUGSMITTEL BIENENWACHS", "RED")).toBe("Überzugsmittel bienenwachs");
+  });
+
+  it("adds an ellipsis only when something was cut, and never mid-bracket", () => {
+    const whole = "Acidity regulator blend (INS 330, INS 296, INS 334)";
+    expect(whole.length).toBeGreaterThan(48);
+    expect(tidyIngredient(whole, "GREEN")).toBe(whole);
+    const cut = tidyIngredient("Hydrolysed vegetable protein from several sources (soya, maize, wheat, rapeseed)", "GREEN");
+    expect(cut.endsWith("…")).toBe(true);
+    expect(cut).not.toMatch(/[(\[,;:]\s*…$/);
+  });
+});
+
+describe("tidyIngredientsText (the full list on file)", () => {
+  it("lowers an ALL CAPS list and drops markup, keeping every ingredient", () => {
+    expect(tidyIngredientsText("POTATO (84%), EDIBLE VEGETABLE OIL, **SEASONING [SUGAR, SALT], STABILIZER (INS 340)"))
+      .toBe("Potato (84%), edible vegetable oil, seasoning [sugar, salt], stabilizer (INS 340)");
+  });
+
+  it("leaves a normally cased list alone, apart from markup", () => {
+    expect(tidyIngredientsText("Sugar, wheat flour, _milk_ solids. May contain nuts."))
+      .toBe("Sugar, wheat flour, milk solids. May contain nuts.");
+    expect(tidyIngredientsText("")).toBe("");
+    expect(tidyIngredientsText(null)).toBe("");
+  });
+});
+
+describe("unidentifiedNote", () => {
+  it("counts in plain words, singular and plural, with no em dash", () => {
+    expect(unidentifiedNote(1)).toBe("We couldn't identify 1 ingredient. Check it on the label.");
+    expect(unidentifiedNote(6)).toBe("We couldn't identify 6 ingredients. Check them on the label.");
+    expect(unidentifiedNote(2)).not.toMatch(/—/);
+  });
+});
+
 describe("tidyIngredient", () => {
   it("drops SHOUTING case and stray markup, keeps INS / E numbers upper case", () => {
     expect(tidyIngredient("POTATO (84%)", "YELLOW")).toBe("Potato (84%)");
@@ -140,7 +297,7 @@ describe("findingGroups", () => {
       ingredient_categories: { RED: ["GELATINE"], UNKNOWN: ["xyzzy gum"], GREEN: [] },
     }, "everyday_jain");
     expect(groups.map(g => [g.title, g.items])).toEqual([
-      ["Not Jain-friendly", ["Gelatine"]],
+      ["Animal-derived", ["Gelatine"]],
       ["Couldn't identify", ["Xyzzy gum"]],
     ]);
   });
@@ -163,19 +320,28 @@ describe("findingGroups", () => {
 describe("confidence copy", () => {
   it("only MED and LOW have a note, worded as on iOS", () => {
     expect(Object.keys(CONFIDENCE_NOTE)).toEqual(["MED", "LOW"]);
-    expect(verdictCaveat("ORANGE", COKE).text).toBe(CONFIDENCE_NOTE.MED);
+    // Coca-Cola: MED, six ingredients, every one classified. The verdict is
+    // already "we couldn't confirm the source", so no second note.
+    expect(verdictCaveat("ORANGE", COKE)).toBeNull();
     expect(verdictCaveat("YELLOW", BALAJI)).toBeNull();
     expect(verdictCaveat("GREEN", { status: "GREEN", confidence: "LOW" }).text).toBe(CONFIDENCE_NOTE_NO_LIST);
   });
 });
 
 describe("buildSpokenVerdict", () => {
-  it("reads product, status, summary, next step, confidence and mode once each", () => {
+  it("reads product, status, summary, next step and mode once each", () => {
     expect(buildSpokenVerdict(COKE, "everyday_jain", "Uncertain")).toBe(
       "Coca-Cola Original Cola Soda, 12 oz Can. Uncertain. " +
       "We couldn't confirm the source of the flavouring. It may be animal-derived. " +
-      `${NEXT_STEP_UNCLEAR} Confidence: Medium. Judged against Everyday mode.`
+      `${NEXT_STEP_UNCLEAR} Judged against Everyday mode.`
     );
+  });
+
+  it("speaks the evidence note shown on the card, not a bare confidence level", () => {
+    const note = verdictCaveat("YELLOW", MAGGI).text;
+    const spoken = buildSpokenVerdict(MAGGI, "everyday_jain", "Jain-restricted", note);
+    expect(spoken).toContain("We couldn't identify 1 ingredient.");
+    expect(spoken).not.toMatch(/Confidence:/);
   });
 });
 
@@ -184,6 +350,7 @@ describe("helpers and copy hygiene", () => {
     expect(joinList(["a"])).toBe("a");
     expect(joinList(["a", "b", "c"])).toBe("a, b and c");
     expect(joinList(["onion or garlic", "honey"])).toBe("onion or garlic, and honey");
+    expect(joinList(["onion and garlic", "root vegetables"])).toBe("onion and garlic, and root vegetables");
   });
 
   it("names modes by their short label", () => {

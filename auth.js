@@ -123,16 +123,17 @@ async function _doInit() {
       googleBtnContainer.innerHTML = "";
       googleBtnContainer.style.display = "flex";
       googleBtnContainer.style.justifyContent = "center";
+      // In the dark theme the default button sat in a white rectangle.
+      const dark = document.documentElement.getAttribute("data-theme") === "dark";
       window.google.accounts.id.renderButton(googleBtnContainer, {
         type: "standard",
-        theme: "outline",
+        theme: dark ? "filled_black" : "outline",
         size: "large",
         width: 320,
         text: "continue_with",
         shape: "rectangular",
         logo_alignment: "left",
       });
-      console.log("auth: Google sign-in button rendered");
     }
   } catch (e) {
     console.warn("auth: failed to load Google Identity Services", e);
@@ -140,7 +141,6 @@ async function _doInit() {
 
   // Listen for auth state changes
   onAuthStateChanged(_auth, async (firebaseUser) => {
-    console.log("auth: state changed →", firebaseUser ? `signed in (${firebaseUser.uid})` : "signed out");
     if (firebaseUser) {
       _accessToken = await firebaseUser.getIdToken();
       _user = {
@@ -162,11 +162,10 @@ async function _doInit() {
 
 // Called by Google Identity Services when user signs in
 async function _handleGoogleCredential(response) {
-  console.log("auth: Google credential received");
   try {
     const credential = GoogleAuthProvider.credential(response.credential);
-    const result = await signInWithCredential(_auth, credential);
-    console.log("auth: Firebase sign-in success", result.user?.uid);
+    // Nothing is logged on success: the console is not the place for a user id.
+    await signInWithCredential(_auth, credential);
   } catch (err) {
     console.error("auth: Firebase credential sign-in error", err?.code, err?.message);
   }

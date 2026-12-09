@@ -19,9 +19,17 @@ function feedbackLoadVoted() {
   catch { return {}; }
 }
 
-function feedbackMarkVoted(barcode, signal) {
+// The mode the verdict on screen was checked in. A vote is about that verdict,
+// so it is keyed and sent with that mode, not with whatever mode is selected
+// in the header at the moment of the tap.
+let _getDisplayedProfile = null;
+function votedProfile() {
+  return (typeof _getDisplayedProfile === "function" && _getDisplayedProfile()) || getActiveProfile();
+}
+
+function feedbackMarkVoted(barcode, signal, profile = votedProfile()) {
   const voted = feedbackLoadVoted();
-  const key = `${barcode}:${getActiveProfile()}`;
+  const key = `${barcode}:${profile}`;
   voted[key] = signal;
   // Prune to last 200 entries
   const keys = Object.keys(voted);
@@ -82,7 +90,7 @@ function syncReportLink() {
   if (promptVisible) hide(link); else show(link);
 }
 
-export function showCommunitySection(barcode, community, status = null) {
+export function showCommunitySection(barcode, community, status = null, profile = null) {
   const communitySection = document.getElementById("communitySection");
   const feedbackPrompt = document.getElementById("feedbackPrompt");
   const feedbackThanks = document.getElementById("feedbackThanks");
@@ -96,7 +104,7 @@ export function showCommunitySection(barcode, community, status = null) {
   // us" link stays — that one still makes sense, and the UNKNOWN
   // panel's own "Add ingredients from the label" is the useful action here.
   const voted = feedbackLoadVoted();
-  const voteKey = `${barcode}:${getActiveProfile()}`;
+  const voteKey = `${barcode}:${profile || votedProfile()}`;
   if (status === "UNKNOWN") {
     hide(feedbackPrompt);
     hide(feedbackThanks);
@@ -131,12 +139,12 @@ export function hideCommunitySection() {
 // ── Submit feedback ─────────────────────────────────────────────────────────
 
 export async function submitFeedback(barcode, signal) {
-  const profile = getActiveProfile();
+  const profile = votedProfile();
   const feedbackPrompt = document.getElementById("feedbackPrompt");
   const feedbackThanks = document.getElementById("feedbackThanks");
 
   hide(feedbackPrompt);
-  feedbackMarkVoted(barcode, signal);
+  feedbackMarkVoted(barcode, signal, profile);
   feedbackThanks.textContent = signal === "correct"
     ? "Thanks for confirming."
     : "Thanks for telling us. We'll review it.";
@@ -187,17 +195,19 @@ export async function submitFeedback(barcode, signal) {
 
 // ── Bind feedback buttons ───────────────────────────────────────────────────
 
-export function bindFeedbackEvents(getCurrentBarcode) {
+export function bindFeedbackEvents(getCurrentBarcode, getDisplayedProfile) {
+  _getDisplayedProfile = getDisplayedProfile || null;
   document.getElementById("feedbackCorrectBtn")?.addEventListener("click", () => {
     const barcode = getCurrentBarcode();
     if (barcode) submitFeedback(barcode, "correct");
   });
-  // "Something's wrong" records the quick signal AND opens the report form,
-  // where adding detail is optional. One action instead of two look-alikes.
+  // "Something's wrong" opens the report form, where adding detail is
+  // optional. The "incorrect" signal is recorded when the report is SENT, not
+  // on this tap: it used to be recorded first, so opening the form and
+  // cancelling still left a vote against the verdict.
   document.getElementById("feedbackIncorrectBtn")?.addEventListener("click", () => {
     const barcode = getCurrentBarcode();
     if (!barcode) return;
-    submitFeedback(barcode, "incorrect");
-    openReportModal(barcode);
+    openReportModal(barcode, { onSubmitted: () => submitFeedback(barcode, "incorrect") });
   });
 }

@@ -12,8 +12,8 @@
   /* Typography */
   --text:         #111827;
   --text-2:       #374151;
-  --muted:        #6b7280;
-  --muted-2:      #9ca3af;
+  --muted:        #636b78;   /* was #6b7280: 4.47:1 on --bg, under AA */
+  --muted-2:      #9ca3af;   /* decorative only (icons, rules): 2.5:1, never for text */
 
   /* Brand */
   --brand:        #0b5b6f;
@@ -487,7 +487,7 @@ ul, ol { list-style: none; }
 }
 .scan-divider span {
   font-size: 0.78rem;
-  color: var(--muted-2);
+  color: var(--muted);
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -1678,14 +1678,14 @@ details[open] > .collapsible-heading::after {
 
 .footer-legal {
   font-size: 0.78rem;
-  color: var(--muted-2);
+  color: var(--muted);
   line-height: 1.55;
   max-width: 54ch;
 }
 
 .footer-copy {
   font-size: 0.75rem;
-  color: var(--muted-2);
+  color: var(--muted);
 }
 
 /* ============================================================
@@ -1966,8 +1966,8 @@ details[open] > .collapsible-heading::after {
 }
 .alt-scan-btn:hover,
 .alt-link:hover {
-  border-color: var(--green-border);
-  background: var(--green-bg);
+  border-color: var(--brand);
+  background: var(--surface-2);
   box-shadow: var(--shadow-md);
   transform: translateY(-1px);
 }
@@ -1978,7 +1978,7 @@ details[open] > .collapsible-heading::after {
   flex-shrink: 0;
   font-size: 0.74rem;
   font-weight: 600;
-  color: var(--green);
+  color: var(--brand);
 }
 .alt-cta-text { white-space: nowrap; }
 .alt-thumb {
@@ -2002,16 +2002,15 @@ details[open] > .collapsible-heading::after {
 /* Placeholder tile when no image: a subtle shopping-bag glyph so every row is
    the same shape whether or not we have a photo. */
 .alt-thumb--empty {
-  background:
-    linear-gradient(135deg, var(--green-bg), var(--surface));
+  background: var(--surface-2);
   position: relative;
 }
 .alt-thumb--empty::after {
   content: "";
-  width: 18px;
-  height: 18px;
-  background: var(--green);
-  opacity: 0.5;
+  width: 20px;
+  height: 20px;
+  background: var(--muted);
+  opacity: 0.7;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z'/%3E%3Cpath d='M3 6h18'/%3E%3Cpath d='M16 10a4 4 0 0 1-8 0'/%3E%3C/svg%3E") center/contain no-repeat;
           mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z'/%3E%3Cpath d='M3 6h18'/%3E%3Cpath d='M16 10a4 4 0 0 1-8 0'/%3E%3C/svg%3E") center/contain no-repeat;
 }
@@ -2022,13 +2021,20 @@ details[open] > .collapsible-heading::after {
   flex-direction: column;
   gap: 0.22rem;
 }
+/* The full name, on up to two lines: the end of a product name is the part
+   that says what it is ("... Oat Milk Chocolate Bar"), and one line cut it off
+   after about 18 characters on a phone. */
 .alt-name {
   font-size: 0.88rem;
   color: var(--text);
   font-weight: 600;
+  line-height: 1.3;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
   max-width: 100%;
 }
 .alt-meta {
@@ -2990,8 +2996,8 @@ body.modal-open {
 }
 [data-theme="dark"] .alt-scan-btn:hover,
 [data-theme="dark"] .alt-link:hover {
-  background: var(--green-bg);
-  border-color: var(--green-border);
+  background: var(--surface-2);
+  border-color: var(--brand);
 }
 [data-theme="dark"] .alt-name { color: var(--text); }
 
@@ -3634,11 +3640,9 @@ body.modal-open {
 .consent-btn--decline { color: var(--muted); }
 .consent-btn--decline:hover:not(:disabled) { color: var(--text); }
 
-.consent-foot {
-  margin-top: 1rem;
-  text-align: center;
-  font-size: 0.78rem;
-  color: var(--muted-2);
+.consent-body .consent-foot {
+  font-size: 0.82rem;
+  color: var(--muted);
 }
 
 /* Footer "Privacy choices" button styled to match the footer links exactly. */
@@ -3774,3 +3778,259 @@ body.modal-open {
    the banner is hidden on every page. To bring it back, delete this one rule.
    ============================================================ */
 .get-app-banner { display: none; }
+
+
+/* ============================================================
+   USABILITY AUDIT FIXES 2026-12-09
+   Theme tokens only, so light and dark both work. Every tappable thing
+   here is at least 44px in one dimension and has room around it.
+   ============================================================ */
+
+/* ── Contrast ─────────────────────────────────────────────────────────── */
+/* Dark: white on the bright teal brand was 1.76:1 when the skip link showed. */
+[data-theme="dark"] .skip-link { color: #0a1518; }
+
+/* ── Tap targets (were 26 to 38px) ────────────────────────────────────── */
+.theme-toggle { width: 44px; height: 44px; }
+.collapsible-heading { min-height: 44px; }
+.how-link { display: inline-flex; align-items: center; min-height: 44px; }
+.missing-tab { min-height: 44px; }
+.footer-nav { gap: 0 1.1rem; }
+.footer-link,
+.footer-link--btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.82rem;
+  color: var(--muted);
+  text-decoration: none;
+}
+.footer-copy .footer-link { min-height: 0; display: inline; text-decoration: underline; }
+/* The band between the last card and the footer was about 100px of nothing. */
+.main-content { padding-bottom: 2rem; }
+.site-footer { margin-top: 0; }
+
+/* ── Header at phone widths: four pills in one row ────────────────────── */
+@media (max-width: 600px) {
+  .mode-pills {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.3rem;
+  }
+  .mode-pills .mode-pill {
+    padding: 0.3rem 0.15rem;
+    font-size: 0.8rem;
+    text-align: center;
+  }
+  .mode-desc { font-size: 0.78rem; }
+}
+@media (max-width: 350px) {
+  .mode-pills .mode-pill { font-size: 0.72rem; letter-spacing: -0.01em; }
+}
+
+/* ── Scan card ────────────────────────────────────────────────────────── */
+@media (max-width: 600px) {
+  /* The field was 197px wide in a 317px card: stretch it like the button. */
+  .manual-row { align-items: stretch; }
+}
+.manual-form .field-help:empty { display: none; }
+.manual-form + .free-scan-hint,
+.free-scan-hint { margin: 0.75rem 0 0; }
+#newScanBtn { margin-top: 0.75rem; }
+.notice .btn { margin-top: 0.6rem; }
+.noscript-note { display: block; }
+/* One wall message, not two: while the wall notice is up, the standing
+   "No free scans left today" line under the form says the same thing. */
+.scan-card:has(#messageBox .limit-notice) #freeScanHint { display: none; }
+.limit-notice p { margin: 0; }
+
+/* Offline: stays in view while a result is being read. */
+.offline-banner { position: sticky; top: 0; z-index: 50; }
+
+/* ── Result card ──────────────────────────────────────────────────────── */
+/* "Jain-restricted" broke as "Jain- / restricted" at 320px. One line, sized
+   to fit the longest label ("Not Jain-friendly") on the narrowest phone. */
+.verdict-label,
+.verdict-card__title {
+  font-size: clamp(1.2rem, 6.2vw, 1.6rem);
+  white-space: nowrap;
+}
+
+/* "2 free scans left today" / "That was your last free scan today": directly
+   under the answer, and it stays. */
+.scan-allowance-note {
+  margin: 0;
+  padding: 0.55rem 0.8rem;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--text-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+.scan-allowance-note--last {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  color: var(--warn-text);
+}
+.scan-allowance-note .free-scan-signin {
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  min-height: 44px;
+  padding: 0 0.15rem;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.scan-allowance-note:not(.scan-allowance-note--last) .free-scan-signin { color: var(--brand); }
+
+/* The four modes again, under the answer. */
+.result-mode-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.result-mode-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.result-mode-pills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+.result-mode-pills .mode-pill {
+  padding: 0.3rem 0.2rem;
+  font-size: 0.82rem;
+  text-align: center;
+}
+@media (max-width: 350px) {
+  .result-mode-pills { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.mode-compare-note {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.mode-compare-note:empty { display: none; }
+
+/* Shared link: "Shown in Temple mode, from the link. Your mode is Everyday." */
+.link-mode-note { flex-wrap: wrap; align-items: center; }
+.link-mode-note span { flex: 1 1 14rem; }
+.link-mode-note .link-mode-btn { flex: 0 0 auto; background: var(--surface); }
+.verdict-notes { display: flex; flex-direction: column; gap: 0.5rem; }
+
+/* Not found: one primary action, the photo route beside it. */
+.not-found-state { align-items: stretch; text-align: left; padding: 0.25rem 0 0; }
+.not-found-secondary { max-width: none; color: var(--text-2); font-size: 0.9rem; }
+.not-found-primary { font-size: 1rem; }
+.not-found-actions { justify-content: flex-start; margin-top: 0.25rem; }
+.not-found-actions .btn { flex: 1 1 12rem; justify-content: center; }
+.not-found-retry { align-self: flex-start; min-height: 44px; }
+
+/* "Does this look right?" on its own line, the two answers side by side. */
+.feedback-label { flex: 1 0 100%; color: var(--text-2); }
+
+/* Alternatives: a neutral badge (nothing here claims a mode). */
+.alt-badge--verified {
+  color: var(--text-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.alt-link { min-height: 64px; }
+.alt-meta { flex-wrap: wrap; row-gap: 0.15rem; }
+.alternatives-disclosure { font-size: 0.78rem; line-height: 1.45; }
+
+/* ── Recent scans ─────────────────────────────────────────────────────── */
+.history-clear { min-height: 44px; min-width: 44px; padding: 0 0.4rem; }
+.history-item,
+.history-list__item { min-height: 48px; }
+.history-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+  color: var(--text-2);
+}
+.history-undo .btn { min-height: 44px; }
+
+/* ── Legend: when a result adds a note ────────────────────────────────── */
+.legend-list--notes .legend-item {
+  background: var(--surface-2);
+  border-color: var(--border-light);
+  color: var(--text);
+}
+
+/* ── Forms ────────────────────────────────────────────────────────────── */
+.missing-meta { margin: 0.25rem 0 0.9rem; gap: 0; }
+.report-about {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+  margin: 0 0 0.75rem;
+}
+
+/* ── Consent prompt: short, opens at the top ──────────────────────────── */
+.consent-box { padding-top: 1.5rem; }
+.consent-title { text-align: left; margin-bottom: 0.6rem; }
+.consent-title:focus { outline: none; }
+.consent-title:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: var(--r-sm); }
+.consent-body p { margin-bottom: 0.6rem; }
+.consent-body .consent-state { font-weight: 700; color: var(--text); }
+.consent-btn { min-height: 44px; }
+.consent-btn--close { min-height: 44px; text-align: center; }
+@media (min-width: 480px) {
+  .consent-btn[data-consent="essential"] { flex-basis: auto; }
+  .consent-btn--close { flex-basis: 100%; }
+}
+
+/* ── Secondary pages (modes, how it works, legal) ─────────────────────── */
+/* Status words in running text. Inline colours (#be123c, #92400e) were under
+   3:1 on the dark background; these follow the theme. */
+.status-word { font-weight: 700; }
+.status-word--red { color: var(--red); }
+.status-word--yellow { color: var(--yellow); }
+.status-word--orange { color: var(--orange); }
+.status-word--green { color: var(--green); }
+.legal-page h2 { font-size: 1.15rem; }
+.legal-page h3 {
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin: 1rem 0 0.35rem;
+  color: var(--text);
+}
+.legal-page .table-note,
+.legal-page .last-updated { color: var(--muted); }
+.legal-page .table-note { font-size: 0.85rem; }
+/* A wide table scrolls inside its own box, and says so. */
+.table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  margin: 1rem 0 0.5rem;
+}
+.table-scroll .hiw-table { margin: 0; min-width: 100%; }
+.table-scroll-hint { display: none; font-size: 0.8rem; color: var(--muted); margin: 0 0 1rem; }
+@media (max-width: 600px) {
+  .table-scroll-hint { display: block; }
+  .hiw-table { font-size: 0.84rem; }
+  .hiw-table th, .hiw-table td { padding: 0.45rem 0.5rem; }
+}
+.hiw-table .cell-ok { color: var(--green); font-weight: 600; white-space: nowrap; }
+.hiw-table .cell-restricted { color: var(--yellow); font-weight: 600; white-space: nowrap; }
+.hiw-table .cell-no { color: var(--red); font-weight: 600; white-space: nowrap; }
+.legal-page .back-link { margin-top: 2rem; }
+.header-home-link { display: flex; align-items: center; gap: 0.55rem; text-decoration: none; min-height: 44px; }
+.legal-nav .nav-link { display: inline-flex; align-items: center; min-height: 44px; }
+@media (max-width: 600px) {
+  /* Secondary pages keep their header links on a phone (the app page moves
+     them to its footer instead). */
+  .header-nav.legal-nav > .nav-link { display: inline-flex; }
+  .header-nav.legal-nav { gap: 0 0.9rem; justify-content: flex-end; }
+}

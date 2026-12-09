@@ -106,7 +106,7 @@ function setTextSubmitting(on) {
   const btn = document.getElementById("missingTextSubmitBtn");
   const label = document.getElementById("missingTextSubmitLabel");
   if (btn) btn.disabled = on || !isIngredientsValid();
-  if (label) label.textContent = on ? "Checking…" : "Get verdict";
+  if (label) label.textContent = on ? "Checking…" : "Check ingredients";
 }
 
 function isIngredientsValid() {
@@ -148,7 +148,7 @@ async function handleIngredientsSubmit(e) {
     _warnedAboutShape = true;
     showFormMsg(
       missingModal,
-      "This doesn't look like a typical ingredient list. Tap Get verdict again to analyze anyway, or fix the text first.",
+      "This doesn't look like a typical ingredient list. Tap Check ingredients again to check it anyway, or fix the text first.",
       "info",
     );
     return;
@@ -156,7 +156,11 @@ async function handleIngredientsSubmit(e) {
 
   _textSubmitInFlight = true;
   setTextSubmitting(true);
-  showFormMsg(missingModal, "Analysing ingredients…", "info");
+  showFormMsg(missingModal, "Checking ingredients…", "info");
+
+  // Read the mode once: the verdict that comes back is labelled with the mode
+  // it was asked in, even if the pills are tapped while it is being worked out.
+  const profile = getActiveProfile();
 
   try {
     const { ok, status, data } = await submitMissingIngredients({
@@ -164,7 +168,7 @@ async function handleIngredientsSubmit(e) {
       ingredientsText,
       productName,
       brand: "",
-      profile: getActiveProfile(),
+      profile,
       accessToken: await Auth.getFreshAccessToken(),
     });
 
@@ -173,7 +177,7 @@ async function handleIngredientsSubmit(e) {
       closeModal(missingModal);
       resetMissingModal();
       // The submit response IS the verdict — render it as community/unverified.
-      displayVerdictData(buildCommunityVerdict(data, barcode), data.barcode || barcode, { source: "typed" });
+      displayVerdictData(buildCommunityVerdict(data, barcode), data.barcode || barcode, { source: "typed", profile });
       return;
     }
 
@@ -328,21 +332,22 @@ export function bindMissingEvents(getCurrentBarcode) {
   const missingFileInput = document.getElementById("missingFileInput");
   const missingIngredients = document.getElementById("missingIngredients");
 
-  // Any [data-open-missing] control opens the modal on the TEXT tab (the
-  // instant-verdict path). Two entry points use it: "Report missing product"
-  // on the not-found panel, and "Add ingredients from the label" on the
-  // UNKNOWN guidance panel — an UNKNOWN verdict is precisely the case where a
-  // reader holding the pack can resolve it themselves.
+  // Any [data-open-missing] control opens the modal: on the TEXT tab (the
+  // instant-answer path) by default, or on the photo tab for
+  // data-open-missing="photo". Entry points: "Add ingredients from the label"
+  // and "Send a photo instead" on the not-found panel, and "Add ingredients
+  // from the label" on the UNKNOWN guidance panel. An UNKNOWN verdict is
+  // precisely the case where a reader holding the pack can resolve it.
   document.querySelectorAll("[data-open-missing]").forEach(btn => {
     btn.addEventListener("click", () => {
+      const photo = btn.getAttribute("data-open-missing") === "photo";
       const bc = getCurrentBarcode();
       if (missingBarcode) missingBarcode.value = bc;
       if (missingBarcodeDisplay) missingBarcodeDisplay.textContent = bc;
       if (missingName) missingName.value = "";
       resetMissingModal();
-      selectMissingTab("text");
       openModal(missingModal);
-      setTimeout(() => document.getElementById("missingIngredients")?.focus(), 80);
+      selectMissingTab(photo ? "photo" : "text");
     });
   });
 

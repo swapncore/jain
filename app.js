@@ -5,8 +5,11 @@
  * Business logic lives in the src/ modules.
  */
 
-import { initProfileSelector, getActiveProfile, setActiveProfile, PROFILES } from "./src/profile.js";
-import { startScanning, stopScanning, bindTorchEvent, preWarmBarcodeLibs } from "./src/scanner.js";
+import {
+  initProfileSelector, initResultModeSwitch, getActiveProfile, setActiveProfile, isProfileId,
+  PROFILES, PROFILE_DEFAULT,
+} from "./src/profile.js";
+import { startScanning, stopScanning, bindTorchEvent } from "./src/scanner.js";
 import {
   initVerdict, fetchVerdict, renderError, hideResult,
   updateManualState, isManualValid, clearVerdictCache, displayVerdictData, rejectIfWrongCheckDigit,
@@ -20,8 +23,8 @@ import { bindAccountEvents } from "./src/account.js";
 import { show, hide, setLoading, clearMessage, showMessage, openModal, closeModal } from "./src/ui.js";
 import { getApiBase, getClientId, reportClientEvent } from "./src/api.js";
 import { MESSAGES, DEMO_BARCODES } from "./src/config.js";
-import { historyLoad } from "./lib/history.js";
-import { canScan, canLoadThirdParty, hasDecided } from "./src/consent.js";
+import { historyLoad, historySave, historyMigrateOnce, dedupeByBarcode } from "./lib/history.js";
+import { canScan, canLoadThirdParty, hasDecided, setThirdPartyAllowed } from "./src/consent.js";
 import { initConsentBanner, openConsentPrompt } from "./src/consentBanner.js";
 
 import * as Auth from "./auth.js";
@@ -113,6 +116,7 @@ const state = {
   displayedSource:      "",   // "live" | "cache" | "typed" | "saved" | "notfound"
   displayedProfile:     "",   // mode the on-screen verdict was computed for
   displayedData:        null, // verdict payload on screen (typed-ingredients re-show)
+  displayedOpts:        null, // how it was shown (saved date, link mode), for restore
   lastLookup:           null, // {barcode, symbologyHint, opts} for "Try again"
 };
 
@@ -123,10 +127,12 @@ const state = {
 // consent. This is the UI-side guard that stops the camera from even powering on;
 // fetchVerdict() in verdict.js is the network-side backstop.
 //
-// A scan attempted before consent is remembered and RUN once the user allows
-// scanning (including a ?b= shared link that arrived on first visit). After an
-// explicit "Not now", we don't re-open the same wall in a loop: a short plain
-// notice explains why and offers to choose again.
+// The question is asked at the moment of the first scan attempt, not on first
+// paint: a new visitor sees the page first. A scan attempted before consent is
+// remembered and RUN once the user allows scanning (including a ?b= shared
+// link that arrived on first visit). After an explicit "Not now", we don't
+// re-open the same wall in a loop: a short plain notice explains why and
+// offers to choose again.
 let _pendingScan = null;
 
 function showScanNeedsPermission() {
@@ -137,7 +143,7 @@ function showScanNeedsPermission() {
   btn.type = "button";
   btn.className = "btn btn-primary btn-sm";
   btn.textContent = "Choose again";
-  btn.addEventListener("click", () => openConsentPrompt());
+  btn.addEventListener("click", () => openConsentPrompt({ manage: true }));
   box.append(p, btn);
   showMessage({ variant: "info", domContent: box });
 }
@@ -160,9 +166,13 @@ function ensureFreeScanAvailable() {
 
 // ── Auth (third-party) lazy loader ────────────────────────────────────────────
 
-// Firebase / Google Identity Services are third-party scripts. They must not
-// load before the user opts in (Accept) or actively chooses to sign in (intent).
-// This memoises the one-time load so both triggers converge on a single init().
+// Firebase / Google Identity Services are third-party scripts. They load when
+// the user taps a Sign in control (openAuthModal is only ever called from one),
+// when they arrive on a sign-in link we emailed them, or at page open for
+// someone who is already signed in. Never as a side effect of anything else:
+// the free-scan wall and an expired session show a Sign in BUTTON, they do not
+// open the sheet. privacy.html and the consent prompt say exactly this.
+// This memoises the one-time load so every trigger converges on one load.
 let _authReadyPromise = null;
 function ensureAuthReady() {
   if (!_authReadyPromise) _authReadyPromise = Auth.init();
@@ -185,8 +195,8 @@ function openAuthModal(subtitle) {
     digest.checked = on;
   }
   openModal(authModal);
-  // Opening the sign-in modal is an explicit intent to authenticate, so this is
-  // the moment we're permitted to load Firebase + render Google's button.
+  // The sheet opens only from a Sign in tap (or an emailed sign-in link), so
+  // this is the moment we're permitted to load Firebase + render Google's button.
   ensureAuthReady().catch(() => {});
   setTimeout(() => document.getElementById("magicLinkEmail")?.focus(), 80);
 }
@@ -281,17 +291,14 @@ function hasAnyScans() {
   try { return historyLoad().length > 0; } catch { return false; }
 }
 
-// "Try these examples" chips — first run only, so a new user has something to
-// tap instead of a bare form. Ported from the mobile ScanScreen.
+// "Try these examples" chips, so a new user has something to tap instead of a
+// bare form. Always available: they are free and they are the demo, so they
+// no longer vanish after the first tap (they sit below Recent scans once
+// there are any). Ported from the mobile ScanScreen.
 function renderDemoChips() {
   const section = document.getElementById("demoSection");
   const grid = document.getElementById("demoChips");
   if (!section || !grid) return;
-
-  if (hasAnyScans()) {
-    hide(section);
-    return;
-  }
 
   if (!grid.childElementCount) {
     DEMO_BARCODES.forEach(d => {
@@ -339,6 +346,10 @@ function renderDemoChips() {
 // for when we can't check (offline, or out of free scans).
 function doRenderHistoryRescan(barcode, entry) {
   stopScanning(state);
+  // The typed-number field follows the product being shown (it used to keep
+  // an older number above a different product's result).
+  const manualInput = document.getElementById("manualBarcode");
+  if (manualInput) { manualInput.value = barcode; updateManualState(); }
   fetchVerdict(barcode, null, { exempt: true, savedEntry: entry || null })
     .catch(() => renderError(MESSAGES.genericError));
 }
@@ -353,7 +364,6 @@ function doRenderHistory() {
       doRenderHistoryRescan(barcode, entry);
     },
   });
-  // Examples and history are mutually exclusive: the chips are the empty state.
   renderDemoChips();
   Favorites.onFirstRunStateChange();
 }
@@ -430,34 +440,38 @@ function bindEvents() {
     startScanning(state, fetchVerdict, renderError, showMessage);
   });
 
-  // Try another barcode (from not-found state)
+  // Try another barcode (from not-found state): back to the number field.
+  // It used to start the camera, which someone who typed the number does not
+  // expect; "Scan another with camera" is right there for that.
   document.getElementById("tryAnotherBtn")?.addEventListener("click", () => {
-    if (!ensureScanConsent(() => document.getElementById("tryAnotherBtn")?.click())) return;
-    if (!ensureFreeScanAvailable()) return;
     clearMessage();
     hideResult();
     hide(newScanBtn);
+    show(scanTriggerArea);
     manualInput.value = "";
     updateManualState();
-    startScanning(state, fetchVerdict, renderError, showMessage);
+    manualInput.focus();
+    try { manualInput.scrollIntoView({ block: "center", behavior: "auto" }); } catch { /* older browsers */ }
   });
 
   // Clear history
-  clearHistoryBtn?.addEventListener("click", () => {
-    clearHistory(doRenderHistory);
-  });
+  clearHistoryBtn?.addEventListener("click", clearHistoryWithUndo);
+  document.getElementById("historyUndoBtn")?.addEventListener("click", undoClearHistory);
 
   // Torch
   bindTorchEvent();
 
   // Community feedback
-  bindFeedbackEvents(() => state.currentBarcode);
+  bindFeedbackEvents(() => state.currentBarcode, () => state.displayedProfile);
 
   // Missing product
   bindMissingEvents(() => state.currentBarcode);
 
   // Detailed misclassification report
-  bindReportEvents(() => state.currentBarcode);
+  bindReportEvents(() => state.currentBarcode, () => ({
+    productName: state.displayedData?.product_name || "",
+    profile: state.displayedProfile,
+  }));
 
   // Account deletion
   bindAccountEvents({
@@ -504,15 +518,68 @@ function bindEvents() {
 
 // ── Theme toggle ────────────────────────────────────────────────────────────
 
+const THEME_COLORS = { light: "#0b5b6f", dark: "#121218" };
+
+/** Keep the toggle's state and the browser chrome colour in step with the theme. */
+function applyThemeState(theme) {
+  const btn = document.getElementById("themeToggleBtn");
+  const dark = theme === "dark";
+  if (btn) {
+    btn.setAttribute("aria-pressed", dark ? "true" : "false");
+    btn.setAttribute("aria-label", "Dark theme");
+    btn.title = dark ? "Switch to light theme" : "Switch to dark theme";
+  }
+  document.querySelector('meta[name="theme-color"]')
+    ?.setAttribute("content", dark ? THEME_COLORS.dark : THEME_COLORS.light);
+}
+
 function bindThemeToggle() {
   const btn = document.getElementById("themeToggleBtn");
   if (!btn) return;
+  applyThemeState(document.documentElement.getAttribute("data-theme") || "light");
   btn.addEventListener("click", () => {
     const current = document.documentElement.getAttribute("data-theme") || "light";
     const next = current === "dark" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", next);
     try { localStorage.setItem("JAIN_THEME", next); } catch (e) {}
+    applyThemeState(next);
   });
+}
+
+// ── Clear Recent scans, with Undo ───────────────────────────────────────────
+
+// "Clear" wipes the whole list in one tap, so it can be taken back for a few
+// seconds instead of asking "are you sure?" first.
+let _clearedHistory = null;
+let _historyUndoTimer = null;
+const HISTORY_UNDO_MS = 10000;
+
+function hideHistoryUndo() {
+  clearTimeout(_historyUndoTimer);
+  _historyUndoTimer = null;
+  _clearedHistory = null;
+  hide(document.getElementById("historyUndo"));
+}
+
+function clearHistoryWithUndo() {
+  const before = historyLoad();
+  if (!before.length) return;
+  clearHistory(doRenderHistory);
+  _clearedHistory = before;
+  const bar = document.getElementById("historyUndo");
+  show(bar);
+  document.getElementById("historyUndoBtn")?.focus();
+  clearTimeout(_historyUndoTimer);
+  _historyUndoTimer = setTimeout(hideHistoryUndo, HISTORY_UNDO_MS);
+}
+
+function undoClearHistory() {
+  if (!_clearedHistory) return;
+  // Anything scanned since the clear stays on top.
+  historySave(dedupeByBarcode([...historyLoad(), ..._clearedHistory]));
+  hideHistoryUndo();
+  doRenderHistory();
+  document.getElementById("clearHistoryBtn")?.focus();
 }
 
 function bindAuthEvents() {
@@ -675,48 +742,31 @@ async function init() {
     openAuthModal,
     renderHistory: doRenderHistory,
     onNeedConsent: (action) => { ensureScanConsent(action); },
+    onRecheckInMode: (profileId) => recheckOnScreen(profileId),
   });
 
-  // URL params for shared links
+  // One row per product, and no carried-over rows that might be mislabelled.
+  historyMigrateOnce();
+
+  // URL params for shared links. The link's mode is used for THAT view only:
+  // it used to overwrite the reader's saved mode for every later scan,
+  // without a word. A link with no mode in it was shared from the default mode.
   const _urlParams = new URLSearchParams(window.location.search);
   const _urlBarcode = _urlParams.get("b");
   const _urlProfile = _urlParams.get("p");
-  if (_urlProfile && PROFILES.some(p => p.id === _urlProfile)) {
-    setActiveProfile(_urlProfile);
-  }
+  const _linkProfile = isProfileId(_urlProfile) ? _urlProfile : PROFILE_DEFAULT;
 
-  // Profile selector with re-fetch on change
-  // Re-check the product that is ON SCREEN (whatever path showed it: typed,
-  // camera, example, Recent scans, saved, shared link). This used to re-fetch
-  // state.lastBarcode, which only the camera sets, so changing mode after a
-  // typed barcode re-checked a different, older product.
-  initProfileSelector({
-    onProfileChange: (newProfile) => {
-      const resultSection = document.getElementById("resultSection");
-      const barcode = state.currentBarcode;
-      if (!barcode || !resultSection || resultSection.classList.contains("hidden")) return;
-      if (state.displayedSource === "notfound") return; // not mode-dependent
+  // Mode pills (header, and the compact copy inside the result card).
+  // A mode change re-checks the product that is ON SCREEN (whatever path
+  // showed it: typed, camera, example, Recent scans, saved, shared link).
+  // A change made while a lookup is still loading needs nothing here:
+  // fetchVerdict notices the mode moved and re-checks before showing anything.
+  initProfileSelector({ onProfileChange: (newProfile) => recheckOnScreen(newProfile) });
+  initResultModeSwitch({
+    onPick: (profileId) => {
       if (state.inFlight) return;
-
-      const prevData = state.displayedData;
-      const prevProfile = state.displayedProfile;
-      const wasTyped = state.displayedSource === "typed";
-      // Same product, new mode: never uses up a free scan.
-      fetchVerdict(barcode, null, {
-        exempt: true,
-        // A verdict worked out from typed ingredients may not be retrievable by
-        // barcode yet. Keep it on screen, labelled with the mode it was
-        // checked in, and say plainly how to check it in the new mode.
-        onNotFound: wasTyped && prevData ? () => {
-          displayVerdictData(prevData, barcode, { source: "typed", profile: prevProfile });
-          const prevLabel = PROFILES.find(p => p.id === prevProfile)?.label || "the previous";
-          const newLabel = PROFILES.find(p => p.id === newProfile)?.label || "the new";
-          showMessage({
-            variant: "info",
-            message: `This result was checked in ${prevLabel} mode from the ingredients you typed. To check it in ${newLabel} mode, tap "Add ingredients from the label" and send them again.`,
-          });
-        } : null,
-      }).catch(() => renderError(MESSAGES.genericError));
+      setActiveProfile(profileId);
+      recheckOnScreen(profileId);
     },
   });
 
@@ -724,15 +774,14 @@ async function init() {
   bindAuthEvents();
   bindThemeToggle();
 
-  // First-visit Article 9 consent prompt + footer "Privacy choices" control.
-  // When the user opts into third-party sign-in, warm up Firebase so Google's
-  // button is ready by the time they open the sign-in modal.
+  // Article 9 consent prompt (opened at the first scan attempt, see
+  // ensureScanConsent) + footer "Privacy choices" control. Allowing scanning
+  // loads nothing from anyone else: the barcode decoder is fetched when the
+  // camera button is tapped, sign-in when a Sign in control is tapped.
   initConsentBanner({
     onDecision: (rec) => {
-      if (rec?.thirdParty === true) ensureAuthReady().catch(() => {});
       if (rec?.essential === true) {
         clearMessage();
-        preWarmBarcodeLibs();
         // Resume the scan the user was trying to do before we asked.
         const action = _pendingScan;
         _pendingScan = null;
@@ -760,6 +809,9 @@ async function init() {
 
   Auth.onAuthStateChange((user) => {
     clearVerdictCache();
+    // Signed in: sign-in may load at page open on later visits, so the
+    // session is still there. Signed out: back to loading only on a tap.
+    setThirdPartyAllowed(!!user);
     updateAuthNav(user);
     Favorites.onAuthChange();
     const authModal = document.getElementById("authModal");
@@ -767,7 +819,7 @@ async function init() {
       closeModal(authModal);
     }
     if (user) {
-      document.getElementById("freeScanBanner")?.remove();
+      hide(document.getElementById("scanAllowanceNote"));
       // The "used today's free scans" notice no longer applies.
       if (document.querySelector("#messageBox .limit-notice")) clearMessage();
       show(document.getElementById("scanTriggerArea"));
@@ -777,8 +829,9 @@ async function init() {
     if (user) syncServerHistory(doRenderHistory);
   });
 
-  // Third-party sign-in scripts (Firebase + Google) must NOT load on first paint
-  // without consent. Load them only when the user has opted in, OR when they've
+  // Third-party sign-in scripts (Firebase + Google) must NOT load on first
+  // paint for someone who has not asked to sign in. Load them at page open only
+  // for a person who is signed in (so the session is restored), OR when they've
   // arrived via a magic sign-in link (that click IS the intent to authenticate).
   const _arrivedViaMagicLink = Auth.isMagicLinkUrl();
   if (canLoadThirdParty() || _arrivedViaMagicLink) {
@@ -805,7 +858,8 @@ async function init() {
   Favorites.init({
     apiBase,
     getClientId,
-    getProfile: getActiveProfile,
+    // A saved product is saved in the mode its verdict was checked in.
+    getProfile: () => state.displayedProfile || getActiveProfile(),
     hasAnyScans,
     onProductSelect: (barcode) => {
       fetchVerdict(barcode).catch(() => renderError(MESSAGES.genericError));
@@ -823,18 +877,55 @@ async function init() {
   // Update auth nav
   updateAuthNav(Auth.getUser());
 
-  // Auto-fetch shared barcode
+  // Auto-fetch shared barcode, in the link's mode, for this view only.
   // (Before consent, fetchVerdict hands this lookup to the consent gate, which
   // runs it as soon as the user allows scanning.)
   if (_urlBarcode && /^\d{8}$|^\d{12,13}$/.test(_urlBarcode)) {
     history.replaceState(null, "", window.location.pathname);
-    fetchVerdict(_urlBarcode).catch(() => renderError(MESSAGES.genericError));
+    fetchVerdict(_urlBarcode, null, { profile: _linkProfile, shared: true })
+      .catch(() => renderError(MESSAGES.genericError));
   }
 
-  // Pre-warm barcode libs — these are third-party scripts (ZXing on a CDN), so
-  // only fetch them once scanning is actually permitted. The on-demand scan path
-  // still loads them behind the same consent gate.
-  if (canScan()) preWarmBarcodeLibs();
+  // The barcode decoder (ZXing, from the jsDelivr CDN) is NOT fetched here.
+  // It loads when "Scan with camera" is tapped (scanner.js startScanning), so
+  // someone who only types numbers never contacts the CDN.
+}
+
+/**
+ * Re-check the product on screen in `newProfile` (already made the active
+ * mode by the caller). Same product, new mode: never uses up a free scan.
+ */
+function recheckOnScreen(newProfile) {
+  const resultSection = document.getElementById("resultSection");
+  const barcode = state.currentBarcode;
+  if (!barcode || !resultSection || resultSection.classList.contains("hidden")) return;
+  if (state.displayedSource === "notfound") return; // not mode-dependent
+  if (state.inFlight) return; // fetchVerdict re-checks by itself when it lands
+  if (state.displayedProfile === newProfile) {
+    // Already showing this mode (a shared link's mode was just adopted).
+    document.querySelector("#verdictNotes .link-mode-note")?.remove();
+    return;
+  }
+
+  const prevData = state.displayedData;
+  const prevProfile = state.displayedProfile;
+  const wasTyped = state.displayedSource === "typed";
+  fetchVerdict(barcode, null, {
+    exempt: true,
+    compare: prevData ? { barcode, status: prevData.status, profile: prevProfile } : null,
+    // A verdict worked out from typed ingredients may not be retrievable by
+    // barcode yet. Keep it on screen, labelled with the mode it was
+    // checked in, and say plainly how to check it in the new mode.
+    onNotFound: wasTyped && prevData ? () => {
+      displayVerdictData(prevData, barcode, { source: "typed", profile: prevProfile });
+      const prevLabel = PROFILES.find(p => p.id === prevProfile)?.label || "the previous";
+      const newLabel = PROFILES.find(p => p.id === newProfile)?.label || "the new";
+      showMessage({
+        variant: "info",
+        message: `This result was checked in ${prevLabel} mode from the ingredients you typed. To check it in ${newLabel} mode, tap "Add ingredients from the label" and send them again.`,
+      });
+    } : null,
+  }).catch(() => renderError(MESSAGES.genericError));
 }
 
 init();

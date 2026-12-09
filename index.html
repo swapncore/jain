@@ -4,21 +4,23 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Jaini: check if food is Jain-friendly</title>
+    <link rel="icon" href="./favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.json" />
     <meta name="theme-color" content="#0b5b6f" />
-    <meta name="description" content="Jaini: Jain dietary barcode scanner. Scan any food barcode to instantly check if it's Jain-friendly. Supports Everyday Jain, Temple, Paryushan and Greens+ modes." />
+    <meta name="description" content="Jaini: check if food is Jain-friendly. Scan or type a product barcode to see what its ingredient list means for Everyday, Temple, Paryushan and Greens+ modes." />
+    <link rel="canonical" href="https://jain.swapncore.com/" />
 
     <!-- Open Graph / WhatsApp / iMessage preview -->
     <meta property="og:type"        content="website" />
     <meta property="og:site_name"   content="Jaini" />
-    <meta property="og:title"       content="Jaini: Jain dietary barcode scanner" />
-    <meta property="og:description" content="Scan or enter a product barcode to check Jain dietary compliance. Flags meat, fish, eggs, onion, garlic, root vegetables, and ambiguous additives." />
+    <meta property="og:title"       content="Jaini: check if food is Jain-friendly" />
+    <meta property="og:description" content="Scan or type a product barcode to check it against Jain dietary practice. Flags meat, fish, eggs, onion, garlic, root vegetables and ingredients with an undeclared source." />
     <meta property="og:url"         content="https://jain.swapncore.com/" />
     <meta property="og:image"       content="https://jain.swapncore.com/logo.png" />
     <meta name="twitter:card"       content="summary" />
-    <meta name="twitter:title"      content="Jaini: Jain dietary barcode scanner" />
+    <meta name="twitter:title"      content="Jaini: check if food is Jain-friendly" />
     <meta name="twitter:description" content="Check if a product is Jain-friendly by scanning or entering its barcode." />
     <meta name="twitter:image"      content="https://jain.swapncore.com/logo.png" />
 
@@ -48,13 +50,13 @@
     <header class="site-header" role="banner">
       <div class="header-inner">
         <div class="header-brand">
-          <img src="./logo-transparent.png" alt="Jaini" class="header-logo-img" width="73" height="44" decoding="async" />
+          <img src="./logo-header.png" alt="Jaini" class="header-logo-img" width="73" height="44" decoding="async" />
         </div>
         <nav class="header-nav" aria-label="Site navigation">
           <a href="./howitworks.html" class="nav-link">How it works</a>
           <a href="./modes.html" class="nav-link">Modes</a>
           <a href="./disclaimer.html" class="nav-link">Disclaimer</a>
-          <button type="button" id="themeToggleBtn" class="theme-toggle" aria-label="Toggle light / dark theme" title="Toggle theme">
+          <button type="button" id="themeToggleBtn" class="theme-toggle" aria-label="Dark theme" aria-pressed="false" title="Switch to dark theme">
             <svg class="theme-icon theme-icon--sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
             <svg class="theme-icon theme-icon--moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg>
           </button>
@@ -93,6 +95,9 @@
     <div id="offlineBanner" class="offline-banner hidden" role="alert" aria-live="assertive" aria-atomic="true">No internet connection: scan results unavailable</div>
 
     <main class="main-content" id="main">
+      <noscript>
+        <p class="notice notice-warn noscript-note">Jaini needs JavaScript to look products up. Please turn it on in your browser and reload this page.</p>
+      </noscript>
 
       <!-- ═══════════════════════════════════════════
            SCAN CARD
@@ -103,9 +108,6 @@
 
       <section class="card scan-card" aria-labelledby="scan-heading">
         <h2 class="card-heading" id="scan-heading">Scan or enter a barcode</h2>
-        <p class="card-sub">Scan a barcode or type it in below.</p>
-        <!-- Anonymous free-scan allowance (filled by verdict.js updateFreeScanHint) -->
-        <p id="freeScanHint" class="free-scan-hint hidden"></p>
 
         <!-- Camera area - hidden until user taps button -->
         <div id="cameraArea" class="camera-area hidden" role="region" aria-label="Camera scanner">
@@ -162,7 +164,7 @@
 
         <!-- Manual entry form -->
         <form id="manualForm" class="manual-form" novalidate>
-          <label class="field-label" for="manualBarcode">Enter barcode manually</label>
+          <label class="field-label" for="manualBarcode">Type the number under the barcode</label>
           <div class="manual-row">
             <div class="input-wrap">
               <input
@@ -185,10 +187,15 @@
           <p id="manualHelp" class="field-help" aria-live="polite"></p>
         </form>
 
+        <!-- Anonymous free-scan allowance (filled by verdict.js updateFreeScanHint).
+             Below the controls so the Check button stays on a small first screen;
+             hidden by CSS while the free-scan wall notice is showing. -->
+        <p id="freeScanHint" class="free-scan-hint hidden"></p>
+
         <!-- New scan button (shown after result) -->
         <button id="newScanBtn" type="button" class="btn btn-ghost btn-block hidden">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.62"/></svg>
-          Scan another barcode
+          Scan another with camera
         </button>
       </section>
 
@@ -229,8 +236,21 @@
           <div id="dataSourceBadge" class="data-source-badge hidden" role="status"></div>
         </div>
 
-        <!-- Saved-result note (offline / out of free scans). -->
+        <!-- "2 free scans left today" / "That was your last free scan today".
+             Directly under the answer, and it stays until the next result. -->
+        <p id="scanAllowanceNote" class="scan-allowance-note hidden" role="status"></p>
+
+        <!-- Saved-result note (offline / out of free scans); shared-link mode note. -->
         <div id="verdictNotes" class="verdict-notes"></div>
+
+        <!-- The four modes again, right under the answer: re-check this product
+             in another mode without scrolling back up to the header. The
+             selected pill is the mode THIS verdict was checked in. -->
+        <div id="resultModeBar" class="result-mode-bar hidden" role="group" aria-labelledby="resultModeLabel">
+          <span id="resultModeLabel" class="result-mode-label">Check in another mode</span>
+          <div id="resultModePills" class="result-mode-pills"></div>
+          <p id="modeCompareNote" class="mode-compare-note" aria-live="polite"></p>
+        </div>
 
         <!-- ── 2. FINDINGS ────────────────────────────────────────────
              The real flagged ingredients grouped by why; clean ones are
@@ -260,25 +280,25 @@
           </div>
         </div>
 
-        <!-- Not found state -->
+        <!-- Not found state: one useful next step (type the ingredients and get
+             an answer now), with the photo route beside it. -->
         <div id="notFoundState" class="not-found-state hidden">
-          <div class="not-found-icon" aria-hidden="true">
-            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          </div>
-          <p class="not-found-primary">We couldn't find this barcode in the current dataset.</p>
-          <p class="not-found-secondary">That does not mean the product is Jain-friendly or not Jain-friendly. Please read the packaging label directly.</p>
+          <p class="not-found-primary">We don't have this product yet.</p>
+          <p class="not-found-secondary">That says nothing about whether it is Jain-friendly. Add the ingredient list from the pack and we'll check it straight away.</p>
           <div class="not-found-actions">
-            <button type="button" class="btn btn-ghost btn-sm" id="reportMissingBtn" data-open-missing>Report missing product</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="tryAnotherBtn">Try another barcode</button>
-            <a href="./disclaimer.html" class="btn btn-ghost btn-sm">Read disclaimer</a>
+            <button type="button" class="btn btn-primary" id="reportMissingBtn" data-open-missing>Add ingredients from the label</button>
+            <button type="button" class="btn btn-ghost" id="reportMissingPhotoBtn" data-open-missing="photo">Send a photo instead</button>
           </div>
+          <button type="button" class="btn-link not-found-retry" id="tryAnotherBtn">Try another barcode</button>
         </div>
 
-        <!-- ── 3. DETAIL: the label as printed, on demand ─────────────── -->
+        <!-- ── 3. DETAIL: the ingredient list we hold, on demand ─────────
+             Not "as printed on the pack": it may be lower-cased, cleaned or
+             from another market's label. -->
         <details class="full-list hidden" id="ingredientRawDetails">
           <summary class="full-list-toggle">Full ingredient list</summary>
           <div class="full-list-body">
-            <p class="full-list-label">As printed on the pack</p>
+            <p class="full-list-label">Ingredient list on file</p>
             <p id="ingredientsText" class="full-list-text"></p>
           </div>
         </details>
@@ -302,10 +322,12 @@
         </div>
 
         <!-- Alternatives (shown only for RED/ORANGE/YELLOW). Each item links out
-             to that exact product on Amazon. This is the single alternatives surface. -->
-        <div id="alternativesSection" class="alternatives-section hidden" aria-label="Shop Jain-friendly alternatives">
+             to that exact product on Amazon. This is the single alternatives surface.
+             The heading does not say "Jain-friendly": the items are not yet
+             checked against the reader's mode (see src/alternatives.js). -->
+        <div id="alternativesSection" class="alternatives-section hidden" aria-label="Alternatives to consider">
           <div class="alternatives-header">
-            <span class="alternatives-title">Shop Jain-friendly alternatives</span>
+            <span class="alternatives-title">Alternatives to consider</span>
             <span id="alternativesBrand" class="alternatives-brand"></span>
           </div>
           <p id="alternativesDisclosure" class="alternatives-disclosure"></p>
@@ -338,24 +360,29 @@
       </section>
 
       <!-- ═══════════════════════════════════════════
-           TRY THESE EXAMPLES (first-run only: shown by app.js
-           when the scan history is empty)
-      ═══════════════════════════════════════════ -->
-      <section id="demoSection" class="card demo-card hidden" aria-labelledby="demo-heading">
-        <h2 class="card-heading" id="demo-heading">Try these examples</h2>
-        <p class="card-sub">Tap a product to see how Jaini works.</p>
-        <div id="demoChips" class="demo-grid"></div>
-      </section>
-
-      <!-- ═══════════════════════════════════════════
            RECENT SCANS (history: rendered by app.js)
       ═══════════════════════════════════════════ -->
       <section id="historySection" class="card history-card hidden" aria-labelledby="history-heading">
         <div class="history-header">
           <h2 class="card-heading" id="history-heading">Recent scans</h2>
-          <button type="button" id="clearHistoryBtn" class="btn-link btn-link--muted" aria-label="Clear scan history">Clear</button>
+          <button type="button" id="clearHistoryBtn" class="btn-link btn-link--muted history-clear" aria-label="Clear recent scans">Clear</button>
         </div>
         <ul id="historyList" class="history-list" role="list" aria-label="Recent scan results"></ul>
+      </section>
+      <!-- Shown for a few seconds after "Clear", in the list's place. -->
+      <div id="historyUndo" class="card history-undo hidden" role="status">
+        <span>Recent scans cleared.</span>
+        <button type="button" id="historyUndoBtn" class="btn btn-ghost btn-sm">Undo</button>
+      </div>
+
+      <!-- ═══════════════════════════════════════════
+           TRY THESE EXAMPLES (always available: right under the scan
+           card on a first visit, under Recent scans after that)
+      ═══════════════════════════════════════════ -->
+      <section id="demoSection" class="card demo-card hidden" aria-labelledby="demo-heading">
+        <h2 class="card-heading" id="demo-heading">Try these examples</h2>
+        <p class="card-sub">Tap a product to see how Jaini works. Examples don't use your free scans.</p>
+        <div id="demoChips" class="demo-grid"></div>
       </section>
 
       <!-- ═══════════════════════════════════════════
@@ -366,7 +393,7 @@
           <h2 class="card-heading" id="favorites-heading">Saved products</h2>
         </div>
         <div id="favoritesSignInPrompt" class="favorites-signin hidden">
-          <p>Sign in to save your favorite products and access them from any device.</p>
+          <p>Sign in to save products and open them on any device.</p>
           <button type="button" class="btn btn-primary btn-sm" id="favoritesSignInBtn">Sign in</button>
         </div>
         <ul id="favoritesList" class="favorites-list" role="list" aria-label="Saved products"></ul>
@@ -386,7 +413,7 @@
             </span>
             <div class="legend-body">
               <strong class="legend-label">Jain-friendly</strong>
-              <p class="legend-desc">No obvious meat, egg, onion, garlic, or root-vegetable concern found in available data.</p>
+              <p class="legend-desc">Nothing in the ingredient list we hold conflicts with your mode: no meat, fish, egg, gelatin, honey, onion, garlic or root vegetables, and nothing your stricter mode adds.</p>
             </div>
           </li>
           <li class="legend-item legend-YELLOW" role="listitem">
@@ -412,8 +439,8 @@
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
             </span>
             <div class="legend-body">
-              <strong class="legend-label">Animal-derived ingredient</strong>
-              <p class="legend-desc">Contains meat, fish, gelatin, carmine (E120), shellac (E904), or other clearly non-Jain animal-derived ingredients.</p>
+              <strong class="legend-label">Not Jain-friendly</strong>
+              <p class="legend-desc">Contains an animal-derived ingredient: meat, fish, egg, gelatin, carmine (E120), shellac (E904) or similar. The same in every mode.</p>
             </div>
           </li>
           <li class="legend-item legend-UNKNOWN" role="listitem">
@@ -427,38 +454,29 @@
           </li>
         </ul>
 
-        <h3 class="legend-subheading" id="confidence-legend-heading">How sure is the verdict?</h3>
+        <h3 class="legend-subheading" id="confidence-legend-heading">When a result adds a note</h3>
         <p class="card-sub">
-          Every verdict also carries a confidence level. Confidence describes the
-          <em>evidence</em>, not the food: a Jain-friendly verdict can still be low
-          confidence if the ingredient data behind it was thin.
+          Most results carry no note. When the evidence behind a result is thinner,
+          the result says so in a line under the ingredients. The note is about
+          the <em>evidence</em>, not the food.
         </p>
-        <ul class="legend-list legend-list--confidence" role="list" aria-labelledby="confidence-legend-heading">
+        <ul class="legend-list legend-list--notes" role="list" aria-labelledby="confidence-legend-heading">
           <li class="legend-item" role="listitem">
-            <span class="legend-icon" aria-hidden="true">
-              <span class="confidence-meter confidence-meter--static"><span class="confidence-bar confidence-bar--on"></span><span class="confidence-bar confidence-bar--on"></span><span class="confidence-bar confidence-bar--on"></span></span>
-            </span>
             <div class="legend-body">
-              <strong class="legend-label">High confidence</strong>
-              <p class="legend-desc">A full ingredient list was available and every ingredient was recognised.</p>
+              <strong class="legend-label">We couldn't identify some ingredients</strong>
+              <p class="legend-desc">The list has entries we don't recognise. They are shown under "Couldn't identify", with a count. Check those on the label.</p>
             </div>
           </li>
           <li class="legend-item" role="listitem">
-            <span class="legend-icon" aria-hidden="true">
-              <span class="confidence-meter confidence-meter--static"><span class="confidence-bar confidence-bar--on"></span><span class="confidence-bar confidence-bar--on"></span><span class="confidence-bar"></span></span>
-            </span>
-            <div class="legend-body">
-              <strong class="legend-label">Medium confidence</strong>
-              <p class="legend-desc">An ingredient list was available, but some entries could not be matched exactly.</p>
-            </div>
-          </li>
-          <li class="legend-item" role="listitem">
-            <span class="legend-icon" aria-hidden="true">
-              <span class="confidence-meter confidence-meter--static"><span class="confidence-bar confidence-bar--on"></span><span class="confidence-bar"></span><span class="confidence-bar"></span></span>
-            </span>
             <div class="legend-body">
               <strong class="legend-label">Low confidence</strong>
-              <p class="legend-desc">Little usable ingredient data was available. Treat the verdict as a starting point and read the label.</p>
+              <p class="legend-desc">The ingredient text was sparse or unclear. Treat the result as a starting point and read the label.</p>
+            </div>
+          </li>
+          <li class="legend-item" role="listitem">
+            <div class="legend-body">
+              <strong class="legend-label">No ingredient list</strong>
+              <p class="legend-desc">We had no ingredient list for this product, so nothing could be checked against one.</p>
             </div>
           </li>
         </ul>
@@ -474,7 +492,7 @@
           <li>Flags ingredients commonly avoided in Jain diets (meat, fish, eggs, onion, garlic, root vegetables)</li>
           <li>Marks unclear or ambiguous ingredients for manual verification</li>
           <li>Cannot guarantee manufacturer accuracy. Formulations can change at any time.</li>
-          <li>The verdict depends on your selected mode: tap the mode pills above to switch between Everyday Jain, Temple, Paryushan, and Greens+ standards. <a href="./modes.html">Learn what each mode means →</a></li>
+          <li>The result depends on your mode: switch between Everyday, Temple, Paryushan and Greens+ with the pills at the top of the page or under any result. <a href="./modes.html" class="how-link">Learn what each mode means →</a></li>
         </ul>
       </details>
 
@@ -501,6 +519,7 @@
           <a href="./disclaimer.html" class="footer-link">Disclaimer</a>
           <a href="./terms.html" class="footer-link">Terms of Use</a>
           <a href="./howitworks.html" class="footer-link">How it works</a>
+          <a href="./modes.html" class="footer-link">Modes</a>
           <button type="button" class="footer-link footer-link--btn" data-consent-manage>Privacy choices</button>
           <a href="mailto:hello@swapncore.com?subject=Jaini%20feedback" class="footer-link">Contact / Report issue</a>
         </nav>
@@ -532,6 +551,13 @@
           <!-- Hidden input keeps value for form submission -->
           <input type="hidden" id="missingBarcode" />
 
+          <!-- Optional product name: shared by both paths, and above them so no
+               field comes after a submit button. -->
+          <div class="missing-meta">
+            <label for="missingName" class="field-label">Product name (optional)</label>
+            <input type="text" id="missingName" class="form-input" placeholder="For example: Masala peanuts" maxlength="300" autocomplete="off" />
+          </div>
+
           <!-- Path switcher: typed ingredients (instant verdict) vs photo (reviewed later) -->
           <div class="missing-tabs" role="tablist" aria-label="How to add this product">
             <button type="button" id="missingTabText" class="missing-tab missing-tab--active" role="tab" aria-selected="true" aria-controls="missingTextPane">Type ingredients</button>
@@ -540,7 +566,7 @@
 
           <!-- ── Typed-ingredients path: instant verdict ─────────────── -->
           <div id="missingTextPane" class="missing-pane" role="tabpanel" aria-labelledby="missingTabText">
-            <p class="missing-intro">Type or paste the <strong>ingredient list</strong> from the back of the package: you'll get a verdict straight away.</p>
+            <p class="missing-intro">Type or paste the <strong>ingredient list</strong> from the back of the package: you'll get an answer straight away.</p>
             <label for="missingIngredients" class="sr-only">Ingredient list</label>
             <textarea
               id="missingIngredients"
@@ -555,12 +581,12 @@
 
             <p class="missing-unverified-note">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-              <span>A verdict from ingredients you typed is <strong>Community-submitted · unverified</strong>: it has not been checked against the packaging by our reviewers. Always read the label.</span>
+              <span>A result from ingredients you typed is marked <strong>unverified</strong>: our reviewers have not checked it against the pack. Always read the label.</span>
             </p>
 
             <div class="missing-actions missing-actions--text">
               <button type="button" id="missingTextSubmitBtn" class="btn btn-primary" disabled>
-                <span id="missingTextSubmitLabel">Get verdict</span>
+                <span id="missingTextSubmitLabel">Check ingredients</span>
               </button>
             </div>
           </div>
@@ -607,12 +633,6 @@
               <span id="missingSubmitLabel">Submit Photo</span>
             </button>
           </div>
-          </div>
-
-          <!-- Optional product name: shared by both paths -->
-          <div class="missing-meta">
-            <label for="missingName" class="sr-only">Product name</label>
-            <input type="text" id="missingName" class="form-input" placeholder="Product name (optional, helps accuracy)" maxlength="300" autocomplete="off" aria-label="Product name" />
           </div>
 
           <div id="missingFormMsg" class="form-msg hidden" aria-live="polite"></div>
@@ -701,6 +721,8 @@
         </div>
 
         <div id="reportFormBody">
+          <!-- Which result is being reported: product and mode. -->
+          <p id="reportAbout" class="report-about hidden"></p>
           <label class="field-label" for="reportBarcodeDisplay">Barcode</label>
           <input type="text" id="reportBarcodeDisplay" class="form-input form-input--readonly" readonly aria-readonly="true" />
 

@@ -91,6 +91,10 @@ function trapFocus(modal, e) {
 }
 
 export function openModal(modal) {
+  // Remember what had focus so closing the sheet puts the reader back where
+  // they were (it used to drop focus on <body>).
+  const active = document.activeElement;
+  if (active && active !== document.body && !modal.contains(active)) modal._returnFocus = active;
   show(modal);
   document.body.classList.add("modal-open");
   const first = modal.querySelector("button, input, textarea, select, a[href]");
@@ -104,10 +108,16 @@ export function closeModal(modal) {
     modal.removeEventListener("keydown", modal._trapFocusHandler);
     modal._trapFocusHandler = null;
   }
+  const wasOpen = !modal.classList.contains("hidden");
   hide(modal);
   clearFormMsg(modal);
   const anyOpen = document.querySelector('.modal-backdrop:not(.hidden)');
   if (!anyOpen) document.body.classList.remove("modal-open");
+  const back = modal._returnFocus;
+  modal._returnFocus = null;
+  if (wasOpen && back && document.contains(back)) {
+    try { back.focus({ preventScroll: true }); } catch { /* element may be gone */ }
+  }
 }
 
 export function clearFormMsg(modal) {
@@ -123,41 +133,44 @@ export function showFormMsg(modal, message, type = "success") {
   show(msg);
 }
 
-// ── Free scan banner ────────────────────────────────────────────────────────
+// ── Free scan note ──────────────────────────────────────────────────────────
+
+/**
+ * "2 free scans left today" / "That was your last free scan today", shown
+ * inside the result card directly under the answer (#scanAllowanceNote) and
+ * left there until the next result. It used to be appended below the card,
+ * off-screen, and removed itself after 8 seconds, so the last free scan
+ * passed with no visible warning.
+ */
+export function freeScanNoteText(remaining) {
+  return remaining <= 0
+    ? "That was your last free scan today."
+    : remaining === 1
+      ? "1 free scan left today."
+      : `${remaining} free scans left today.`;
+}
 
 export function showFreeScanBanner(remaining, openAuthModalFn) {
-  const existingBanner = document.getElementById("freeScanBanner");
-  if (existingBanner) existingBanner.remove();
-
-  const banner = document.createElement("div");
-  banner.id = "freeScanBanner";
-  banner.className = "free-scan-banner";
-  banner.setAttribute("role", "status");
+  const slot = document.getElementById("scanAllowanceNote");
+  if (!slot) return;
 
   const text = document.createElement("span");
-  text.textContent = remaining <= 0
-    ? "That was your last free scan today. "
-    : remaining === 1
-      ? "1 free scan left today. "
-      : `${remaining} free scans left today. `;
+  text.textContent = `${freeScanNoteText(remaining)} `;
 
   const link = document.createElement("button");
   link.type = "button";
   link.className = "free-scan-signin";
   link.textContent = "Sign in to keep scanning";
-  link.addEventListener("click", () => {
-    openAuthModalFn("Sign in to keep scanning");
-    banner.remove();
-  });
+  link.addEventListener("click", () => openAuthModalFn?.("Sign in to keep scanning"));
 
-  banner.appendChild(text);
-  banner.appendChild(link);
+  slot.replaceChildren(text, link);
+  slot.classList.toggle("scan-allowance-note--last", remaining <= 0);
+  show(slot);
+}
 
-  const insertTarget = document.getElementById("resultSection") || document.getElementById("messageBox");
-  if (insertTarget?.parentNode) {
-    insertTarget.parentNode.insertBefore(banner, insertTarget.nextSibling);
-  }
-
-  setTimeout(() => { banner.classList.add("free-scan-banner--fade"); }, 7000);
-  setTimeout(() => { banner.remove(); }, 8000);
+export function clearFreeScanBanner() {
+  const slot = document.getElementById("scanAllowanceNote");
+  if (!slot) return;
+  slot.replaceChildren();
+  hide(slot);
 }

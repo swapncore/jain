@@ -15,6 +15,7 @@ import {
   getConfidenceMeta,
   hasIngredientEvidence,
   verdictCaveat,
+  unidentifiedCount,
 } from "../src/confidence.js";
 import { STATUS_META } from "../src/config.js";
 
@@ -131,10 +132,53 @@ describe("verdictCaveat", () => {
   });
 
   it("qualifies a MED-confidence verdict more gently than a LOW one", () => {
-    const med = verdictCaveat("GREEN", { ...withIngredients, confidence: "MED" });
+    const med = verdictCaveat("YELLOW", { ...withIngredients, confidence: "MED" });
     expect(med.tone).toBe("info");
     const low = verdictCaveat("GREEN", { ...withIngredients, confidence: "LOW" });
     expect(low.tone).toBe("warn");
+  });
+
+  // P0-2. Starbucks Cold Brew: GREEN, MED, two ingredients, both classified.
+  // The card says "All 2 ingredients checked, none of concern"; a note saying
+  // the list was "incomplete or hard to match" directly under it was false.
+  it("adds no note to a GREEN card whose every ingredient was checked", () => {
+    const starbucks = {
+      status: "GREEN", confidence: "MED", ingredients_text: "brewed coffee, sugar",
+      ingredient_categories: { RED: [], ORANGE: [], YELLOW: [], GREEN: ["brewed coffee", "sugar"], UNKNOWN: [] },
+    };
+    expect(verdictCaveat("GREEN", starbucks)).toBeNull();
+  });
+
+  // Haribo Gold Bears: HIGH, yet six ingredients sit under "Couldn't identify".
+  it("counts unidentified ingredients even when the server says HIGH", () => {
+    const haribo = {
+      status: "RED", confidence: "HIGH", ingredients_text: "Glukosesirup; Zucker; Gelatine",
+      ingredient_categories: {
+        RED: ["Gelatine"], ORANGE: ["Aroma"], YELLOW: [], GREEN: ["Zucker"],
+        UNKNOWN: ["Spirulina", "Holunderbeere", "Kiwi", "Aronia", "Traube Passionsfrucht", "Holunderbeerextrakt"],
+      },
+    };
+    const caveat = verdictCaveat("RED", haribo);
+    expect(caveat.tone).toBe("info");
+    expect(caveat.text).toBe("We couldn't identify 6 ingredients. Check them on the label.");
+    expect(unidentifiedCount(haribo)).toBe(6);
+  });
+
+  it("counts unidentified ingredients on a GREEN card too, singular", () => {
+    const caveat = verdictCaveat("GREEN", {
+      status: "GREEN", confidence: "MED", ingredients_text: "sugar, xyzzy gum",
+      ingredient_categories: { GREEN: ["sugar"], UNKNOWN: ["xyzzy gum"] },
+    });
+    expect(caveat.text).toBe("We couldn't identify 1 ingredient. Check it on the label.");
+  });
+
+  it("never says 'incomplete or hard to match'", () => {
+    for (const status of ["GREEN", "YELLOW", "ORANGE", "RED"]) {
+      for (const confidence of ["HIGH", "MED", "LOW", undefined]) {
+        const c = verdictCaveat(status, { ...withIngredients, confidence });
+        if (c) expect(c.text).not.toMatch(/incomplete or hard to match/);
+      }
+    }
   });
 
   it("prefers the no-evidence caveat over the confidence caveat", () => {
@@ -150,7 +194,7 @@ describe("verdictCaveat", () => {
   it("never tells the reader a verdict is confirmed or safe", () => {
     const texts = [
       verdictCaveat("GREEN", { ...withIngredients, confidence: "LOW" }).text,
-      verdictCaveat("GREEN", { ...withIngredients, confidence: "MED" }).text,
+      verdictCaveat("YELLOW", { ...withIngredients, confidence: "MED" }).text,
       verdictCaveat("GREEN", { confidence: "LOW" }).text,
     ];
     for (const t of texts) {
@@ -164,8 +208,10 @@ describe("verdictCaveat", () => {
   it("says nothing about HIGH confidence, and only MED/LOW otherwise", () => {
     expect(verdictCaveat("YELLOW", { ...withIngredients, confidence: "HIGH" })).toBeNull();
     expect(verdictCaveat("ORANGE", { ...withIngredients })).toBeNull();
-    expect(verdictCaveat("ORANGE", { ...withIngredients, confidence: "MED" }).text)
-      .toBe("Medium confidence: part of the ingredient list was incomplete or hard to match.");
+    // ORANGE already says "we couldn't confirm the source": no second note.
+    expect(verdictCaveat("ORANGE", { ...withIngredients, confidence: "MED" })).toBeNull();
+    expect(verdictCaveat("YELLOW", { ...withIngredients, confidence: "MED" }).text)
+      .toBe("Medium confidence: some of the ingredient data was unclear. Check the label if it matters to you.");
     expect(verdictCaveat("RED", { ...withIngredients, confidence: "LOW" }).text)
       .toBe("Low confidence: the ingredient text was sparse or unclear. Check the label before relying on this.");
   });

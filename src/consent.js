@@ -19,8 +19,10 @@
  */
 
 const CONSENT_KEY = "JAIN_CONSENT";
-// Bump when the policy changes materially enough to require re-consent. Kept in
-// sync with the "Last updated" date on privacy.html.
+// Bump ONLY when what the user agreed to changes enough to need asking again
+// (it invalidates every stored choice). It is the date of that change, not the
+// "Last updated" date on privacy.html: a correction to the policy text that
+// does not widen the processing does not re-ask.
 export const CONSENT_VERSION = "2026-08-24";
 
 /** @typedef {{ version:string, ts:string, essential:boolean, thirdParty:boolean }} ConsentRecord */
@@ -51,9 +53,29 @@ export function canScan() {
   return getConsent()?.essential === true;
 }
 
-/** True if the user allowed loading third-party sign-in scripts (Google/Firebase). */
+/**
+ * True if Google/Firebase sign-in scripts may load when the page opens. That
+ * is the case only for someone who has signed in (or who chose "Allow scanning
+ * + sign-in" in an earlier version of the prompt). For everyone else they load
+ * when a Sign in control is tapped, and not before.
+ */
 export function canLoadThirdParty() {
   return getConsent()?.thirdParty === true;
+}
+
+/**
+ * Remember (or forget) that this person uses sign-in, without touching their
+ * scanning choice. Called after a sign-in the user started themselves, and
+ * with `false` on sign-out. With no stored choice yet there is nothing to
+ * update: the scanning question has not been asked, and this must not answer
+ * it for them.
+ * @returns {ConsentRecord|null}
+ */
+export function setThirdPartyAllowed(on, nowIso) {
+  const rec = getConsent();
+  if (!rec) return null;
+  if (rec.thirdParty === (on === true)) return rec;
+  return recordConsent({ essential: rec.essential, thirdParty: on === true }, nowIso);
 }
 
 /**

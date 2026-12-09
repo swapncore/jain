@@ -1,7 +1,7 @@
 /**
  * report.js — Detailed misclassification report (POST /v1/report-classification).
  *
- * The binary "Looks right / Flag" vote in community.js is a signal; this is the
+ * The "Looks right / Something's wrong" vote in community.js is a signal; this is the
  * evidence channel — free-text description of what is wrong, plus the corrected
  * ingredient text and an optional email for follow-up. Ports the mobile
  * ReportModal (JainiApp/src/components/ReportModal.tsx) field-for-field.
@@ -13,8 +13,13 @@ import { show, hide, openModal, closeModal, showFormMsg, clearFormMsg } from "./
 import { fetchWithTimeout, getApiBase, getClientId, reportClientEvent, REQUEST_TIMEOUT_MS } from "./api.js";
 import { getActiveProfile } from "./profile.js";
 import { WEB_ENDPOINTS } from "./config.js";
+import { profileLabelFor } from "./verdictcopy.js";
 
 let _inFlight = false;
+// Set per opening: what to do once a report has actually been sent, and the
+// mode the reported verdict was checked in.
+let _onSubmitted = null;
+let _reportProfile = "";
 
 function els() {
   return {
@@ -85,7 +90,7 @@ async function handleSubmit() {
 
   const body = buildReportBody({
     barcode: e.barcode?.value || "",
-    profile: getActiveProfile(),
+    profile: _reportProfile || getActiveProfile(),
     whatWrong,
     corrected: e.corrected?.value,
     email: e.email?.value,
@@ -112,6 +117,9 @@ async function handleSubmit() {
       hide(e.formBody);
       show(e.success);
       clearFormMsg(e.modal);
+      const done = _onSubmitted;
+      _onSubmitted = null;
+      if (typeof done === "function") { try { done(); } catch { /* the report itself was sent */ } }
       return;
     }
 
@@ -131,25 +139,50 @@ async function handleSubmit() {
   }
 }
 
-/** Open the "Something wrong? Tell us" form for a barcode. */
-export function openReportModal(barcode) {
+/**
+ * Open the "Something wrong? Tell us" form for a barcode.
+ * @param {string} barcode
+ * @param {object} [opts]
+ * @param {Function} [opts.onSubmitted] called once after the report is sent.
+ * @param {string} [opts.productName] shown above the form so the reader can
+ *        see which result they are reporting.
+ * @param {string} [opts.profile] mode the reported verdict was checked in.
+ */
+export function openReportModal(barcode, { onSubmitted = null, productName, profile } = {}) {
   const modal = document.getElementById("reportModal");
   if (!barcode || !modal) return;
   resetReportModal();
+  const ctx = typeof _getContext === "function" ? _getContext() : {};
+  _onSubmitted = onSubmitted;
+  _reportProfile = profile || ctx.profile || "";
   const e = els();
   if (e.barcode) e.barcode.value = barcode;
+  const about = document.getElementById("reportAbout");
+  if (about) {
+    const name = String(productName ?? ctx.productName ?? "").trim();
+    const mode = profileLabelFor(_reportProfile || getActiveProfile());
+    about.textContent = [name, mode ? `${mode} mode` : ""].filter(Boolean).join(" · ");
+    about.classList.toggle("hidden", !about.textContent);
+  }
   openModal(modal);
   setTimeout(() => document.getElementById("reportWhatWrong")?.focus(), 80);
 }
 
-export function bindReportEvents(getCurrentBarcode) {
+let _getContext = null;
+
+/**
+ * @param {Function} getCurrentBarcode
+ * @param {Function} [getContext] returns {productName, profile} of the result on screen
+ */
+export function bindReportEvents(getCurrentBarcode, getContext) {
   const modal = document.getElementById("reportModal");
+  _getContext = getContext || null;
 
   document.getElementById("reportClassificationBtn")?.addEventListener("click", () => {
     openReportModal(getCurrentBarcode());
   });
 
-  const dismiss = () => { resetReportModal(); closeModal(modal); };
+  const dismiss = () => { _onSubmitted = null; resetReportModal(); closeModal(modal); };
   document.getElementById("reportCloseBtn")?.addEventListener("click", dismiss);
   document.getElementById("reportCancelBtn")?.addEventListener("click", dismiss);
   document.getElementById("reportSubmitBtn")?.addEventListener("click", handleSubmit);
