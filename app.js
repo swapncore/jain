@@ -763,24 +763,6 @@ async function init() {
   // A change made while a lookup is still loading needs nothing here:
   // fetchVerdict notices the mode moved and re-checks before showing anything.
   initProfileSelector({ onProfileChange: (newProfile) => recheckOnScreen(newProfile) });
-
-  // Phones, after a result: "Scan another" opens the folded check block.
-  (function initScanExpand() {
-    const btn = document.getElementById("scanExpandBtn");
-    const card = btn?.closest(".scan-card");
-    if (!btn || !card) return;
-    const setOpen = (open) => {
-      card.classList.toggle("scan-card--open", open);
-      btn.setAttribute("aria-expanded", open ? "true" : "false");
-    };
-    btn.addEventListener("click", () => setOpen(!card.classList.contains("scan-card--open")));
-    // A new lookup puts the verdict first again.
-    document.getElementById("manualForm")?.addEventListener("submit", () => setOpen(false));
-    const announcer = document.getElementById("verdictAnnouncer");
-    if (announcer && typeof MutationObserver !== "undefined") {
-      new MutationObserver(() => setOpen(false)).observe(announcer, { childList: true, characterData: true, subtree: true });
-    }
-  })();
   initResultModeSwitch({
     onPick: (profileId) => {
       if (state.inFlight) return;

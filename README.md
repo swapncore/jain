@@ -1,8 +1,8 @@
-# Jaini Web App (`jayneelv68/jaini-web`)
+# Jaini Web App (`swapncore/jain`)
 
 Progressive web app for Jain dietary verdict checks — scan or type a product
 barcode, get a GREEN / YELLOW / ORANGE / RED / UNKNOWN verdict with per-ingredient
-reasoning. Live at **https://jaini.shallweai.com** (the old `jain.swapncore.com` is a redirect alias served by `swapncore/jain`, which now holds only the redirect site; see MIGRATION_shallweai.md).
+reasoning. Live at **https://jain.swapncore.com**.
 
 ## How this deploys (load-bearing — read first)
 
@@ -71,10 +71,10 @@ identifiers by design — not secrets).
 ## Production deploy (GitHub Pages)
 
 1. Bump `CACHE_NAME` in `sw.js` if any user-facing file changed.
-2. Push to `main` on `jayneelv68/jaini-web` (public repo — never commit secrets).
+2. Push to `main` on `swapncore/jain` (public repo — never commit secrets).
 3. GitHub Pages: Settings → Pages → Source: `main`, `/ (root)`.
-4. `CNAME` must contain `jaini.shallweai.com`; DNS (`jaini` CNAME) points it at
-   `jayneelv68.github.io` (DNS only), HTTPS enabled in Pages settings.
+4. `CNAME` must contain `jain.swapncore.com`; Cloudflare DNS points it at
+   `swapncore.github.io` (DNS only), HTTPS enabled in Pages settings.
 
 ## Religion modularity status
 

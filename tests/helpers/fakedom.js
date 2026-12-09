@@ -85,7 +85,7 @@ export class FakeElement {
 }
 
 /** Install globals. Returns handles the tests use to read the page back. */
-export function installFakeDom({ hostname = "jaini.shallweai.com" } = {}) {
+export function installFakeDom({ hostname = "jain.swapncore.com" } = {}) {
   const byId = new Map();
   const store = {};
   const localStorage = {

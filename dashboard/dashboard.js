@@ -5,7 +5,7 @@
   // API_BASE auto-detects which backend to hit:
   //   - localhost              → local dev FastAPI on :8000
   //   - *.railway.app           → served from the same Railway host
-  //   - everywhere else         → hardcoded Railway URL (e.g. jaini.shallweai.com/dashboard/)
+  //   - everywhere else         → hardcoded Railway URL (e.g. jain.swapncore.com/dashboard/)
   const API_BASE = window.location.hostname === "localhost"
     ? "http://localhost:8000"
     : window.location.origin.includes("railway.app")

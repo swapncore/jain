@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi } from "vitest";
 
-vi.stubGlobal("window", { location: { origin: "https://jaini.shallweai.com", pathname: "/" } });
+vi.stubGlobal("window", { location: { origin: "https://jain.swapncore.com", pathname: "/" } });
 
 const { buildShareText, wrapText, getShareUrl } = await import("../lib/share.js");
 
@@ -65,7 +65,7 @@ describe("wrapText", () => {
 
 describe("getShareUrl", () => {
   it("puts the mode in the link unless it is the default", () => {
-    expect(getShareUrl("5000159459228", "everyday_jain")).toBe("https://jaini.shallweai.com/?b=5000159459228");
-    expect(getShareUrl("5000159459228", "temple_mode")).toBe("https://jaini.shallweai.com/?b=5000159459228&p=temple_mode");
+    expect(getShareUrl("5000159459228", "everyday_jain")).toBe("https://jain.swapncore.com/?b=5000159459228");
+    expect(getShareUrl("5000159459228", "temple_mode")).toBe("https://jain.swapncore.com/?b=5000159459228&p=temple_mode");
   });
 });

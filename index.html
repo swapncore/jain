@@ -8,24 +8,23 @@
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.json" />
-    <meta name="theme-color" content="#0b2430" />
+    <meta name="theme-color" content="#0b5b6f" />
     <meta name="description" content="Jaini: check if food is Jain-friendly. Scan or type a product barcode to see what its ingredient list means for Everyday, Temple, Paryushan and Greens+ modes." />
-    <link rel="canonical" href="https://jaini.shallweai.com/" />
+    <link rel="canonical" href="https://jain.swapncore.com/" />
 
     <!-- Open Graph / WhatsApp / iMessage preview -->
     <meta property="og:type"        content="website" />
     <meta property="og:site_name"   content="Jaini" />
     <meta property="og:title"       content="Jaini: check if food is Jain-friendly" />
     <meta property="og:description" content="Scan or type a product barcode to check it against Jain dietary practice. Flags meat, fish, eggs, onion, garlic, root vegetables and ingredients with an undeclared source." />
-    <meta property="og:url"         content="https://jaini.shallweai.com/" />
-    <meta property="og:image"       content="https://jaini.shallweai.com/logo.png" />
+    <meta property="og:url"         content="https://jain.swapncore.com/" />
+    <meta property="og:image"       content="https://jain.swapncore.com/logo.png" />
     <meta name="twitter:card"       content="summary" />
     <meta name="twitter:title"      content="Jaini: check if food is Jain-friendly" />
     <meta name="twitter:description" content="Check if a product is Jain-friendly by scanning or entering its barcode." />
-    <meta name="twitter:image"      content="https://jaini.shallweai.com/logo.png" />
+    <meta name="twitter:image"      content="https://jain.swapncore.com/logo.png" />
 
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-SrRBcJ8brtPtQU2QuAa4xRuItFgwWkO9jRESd+thpk8=' https://cdn.jsdelivr.net https://www.gstatic.com https://apis.google.com https://accounts.google.com 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: blob: https://lh3.googleusercontent.com https://*.googleusercontent.com https://m.media-amazon.com; connect-src 'self' https://web-production-31034.up.railway.app http://localhost:8000 https://cdn.jsdelivr.net https://fastly.jsdelivr.net https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://apis.google.com https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com; font-src 'self'; frame-src https://jaini-web.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
-    <link rel="preload" href="./assets/manrope-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="./style.css" />
     <!-- Early theme resolution: runs before first paint to avoid flash of wrong theme -->
     <script>
@@ -51,8 +50,7 @@
     <header class="site-header" role="banner">
       <div class="header-inner">
         <div class="header-brand">
-          <a href="./index.html" class="wordmark" aria-label="Jaini home">Jaini</a>
-          <span class="header-by">by <a href="https://shallweai.com" rel="noopener">Shall We AI</a></span>
+          <img src="./logo-header.png" alt="Jaini" class="header-logo-img" width="73" height="44" decoding="async" />
         </div>
         <nav class="header-nav" aria-label="Site navigation">
           <a href="./howitworks.html" class="nav-link">How it works</a>
@@ -80,6 +78,7 @@
                 </div>
                 <button type="button" id="dropdownSignOutBtn" class="btn btn-ghost btn-sm user-dropdown-signout">Sign out</button>
                 <button type="button" id="dropdownDeleteAccountBtn" class="btn btn-ghost btn-sm user-dropdown-delete">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                   Delete my account
                 </button>
                 <p class="user-dropdown-delete-hint">Permanently deletes your account and all saved data. This cannot be undone.</p>
@@ -88,7 +87,7 @@
           </span>
         </nav>
       </div>
-      <!-- Mode selector: one connected control, rendered by app.js -->
+      <!-- Mode selector: pills rendered by app.js -->
       <div class="header-mode" id="modeBar" role="group" aria-label="Scan strictness mode"></div>
     </header>
 
@@ -104,13 +103,11 @@
            SCAN CARD
       ═══════════════════════════════════════════ -->
       <div class="home-hero">
-        <h1 class="home-title">Is this food Jain-friendly?</h1>
+        <h1 class="home-title">Is this food Jain-friendly? Scan to find out.</h1>
       </div>
 
       <section class="card scan-card" aria-labelledby="scan-heading">
-        <h2 class="card-heading" id="scan-heading">Check a product</h2>
-        <!-- Phones, after a result: the check block folds to this one row. -->
-        <button type="button" id="scanExpandBtn" class="scan-expand" aria-expanded="false" aria-controls="manualForm">Scan another</button>
+        <h2 class="card-heading" id="scan-heading">Scan or enter a barcode</h2>
 
         <!-- Camera area - hidden until user taps button -->
         <div id="cameraArea" class="camera-area hidden" role="region" aria-label="Camera scanner">
@@ -140,6 +137,7 @@
 
         <!-- Camera permission blocked message -->
         <div id="cameraBlockedMsg" class="notice notice-warn hidden" role="alert">
+          <svg class="notice-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
           <div>
             <strong>Camera access is blocked.</strong>
             <p>Enable camera permission in your browser settings for this site, or enter the barcode manually below.</p>
@@ -184,7 +182,7 @@
                 spellcheck="false"
               />
             </div>
-            <button id="checkBtn" type="submit" class="btn btn-solid" disabled>Check</button>
+            <button id="checkBtn" type="submit" class="btn btn-primary" disabled>Check</button>
           </div>
           <p id="manualHelp" class="field-help" aria-live="polite"></p>
         </form>
@@ -196,6 +194,7 @@
 
         <!-- New scan button (shown after result) -->
         <button id="newScanBtn" type="button" class="btn btn-ghost btn-block hidden">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.62"/></svg>
           Scan another with camera
         </button>
       </section>
@@ -271,8 +270,9 @@
              error: same weight, honest explanation, one useful action. -->
         <div id="unknownGuidance" class="unknown-guidance hidden" role="note">
           <p class="unknown-guidance-lead">
-            We don't know, and we won't guess. The label on the pack is the authority.
-            Add its ingredient list and we'll check it straight away.
+            Rather than guess, we're telling you we don't know. The label on the pack is the
+            authority here. Add its ingredient list and we'll check it straight away. It helps
+            the next person too.
           </p>
           <div class="unknown-guidance-actions">
             <button type="button" class="btn btn-primary btn-sm" data-open-missing id="unknownAddIngredientsBtn">Add ingredients from the label</button>
@@ -309,9 +309,11 @@
           <div id="feedbackPrompt" class="feedback-prompt hidden">
             <span class="feedback-label">Does this look right?</span>
             <button type="button" id="feedbackCorrectBtn" class="feedback-btn feedback-btn--correct" aria-label="Confirm this verdict looks correct">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
               Looks right
             </button>
             <button type="button" id="feedbackIncorrectBtn" class="feedback-btn feedback-btn--incorrect" aria-label="Something's wrong with this result: tell us">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
               Something's wrong
             </button>
           </div>
@@ -334,6 +336,7 @@
 
         <!-- Inline disclaimer -->
         <aside class="inline-disclaimer" aria-label="Disclaimer">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
           Jaini provides informational dietary guidance based on available product data. It is not a certification service and may be incomplete or inaccurate. Always read the product label and use your own judgment.
         </aside>
 
@@ -378,7 +381,7 @@
       ═══════════════════════════════════════════ -->
       <section id="demoSection" class="card demo-card hidden" aria-labelledby="demo-heading">
         <h2 class="card-heading" id="demo-heading">Try these examples</h2>
-        <p class="card-sub">Examples don't use your free scans.</p>
+        <p class="card-sub">Tap a product to see how Jaini works. Examples don't use your free scans.</p>
         <div id="demoChips" class="demo-grid"></div>
       </section>
 
@@ -391,7 +394,7 @@
         </div>
         <div id="favoritesSignInPrompt" class="favorites-signin hidden">
           <p>Sign in to save products and open them on any device.</p>
-          <button type="button" class="btn btn-ghost btn-sm" id="favoritesSignInBtn">Sign in</button>
+          <button type="button" class="btn btn-primary btn-sm" id="favoritesSignInBtn">Sign in</button>
         </div>
         <ul id="favoritesList" class="favorites-list" role="list" aria-label="Saved products"></ul>
         <p id="favoritesEmpty" class="favorites-empty hidden">No saved products yet. Tap the bookmark icon on any product to save it.</p>
@@ -405,30 +408,45 @@
         <p class="card-sub">Results are based on available ingredient data and should not be treated as certification.</p>
         <ul class="legend-list" role="list">
           <li class="legend-item legend-GREEN" role="listitem">
+            <span class="legend-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            </span>
             <div class="legend-body">
               <strong class="legend-label">Jain-friendly</strong>
               <p class="legend-desc">Nothing in the ingredient list we hold conflicts with your mode: no meat, fish, egg, gelatin, honey, onion, garlic or root vegetables, and nothing your stricter mode adds.</p>
             </div>
           </li>
           <li class="legend-item legend-YELLOW" role="listitem">
+            <span class="legend-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </span>
             <div class="legend-body">
               <strong class="legend-label">Jain-restricted</strong>
               <p class="legend-desc">Contains ingredients restricted in your current mode: root vegetables, onion, garlic or honey (in every mode), plus yeast, fermented foods, alcohol, greens or sprouts in stricter modes.</p>
             </div>
           </li>
           <li class="legend-item legend-ORANGE" role="listitem">
+            <span class="legend-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </span>
             <div class="legend-body">
               <strong class="legend-label">Uncertain</strong>
               <p class="legend-desc">Contains ingredients like mono- and diglycerides, natural flavors, or enzymes whose source (plant vs. animal) is not declared. Verify with the manufacturer if unsure.</p>
             </div>
           </li>
           <li class="legend-item legend-RED" role="listitem">
+            <span class="legend-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+            </span>
             <div class="legend-body">
               <strong class="legend-label">Not Jain-friendly</strong>
               <p class="legend-desc">Contains an animal-derived ingredient: meat, fish, egg, gelatin, carmine (E120), shellac (E904) or similar. The same in every mode.</p>
             </div>
           </li>
           <li class="legend-item legend-UNKNOWN" role="listitem">
+            <span class="legend-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.25" stroke-dasharray="3.2 3.4"/><line x1="8.5" y1="12" x2="15.5" y2="12"/></svg>
+            </span>
             <div class="legend-body">
               <strong class="legend-label">Not enough data</strong>
               <p class="legend-desc">We hold this product but the ingredient evidence will not support a verdict either way. It is not a pass and not a fail: read the label directly.</p>
@@ -474,7 +492,7 @@
           <li>Flags ingredients commonly avoided in Jain diets (meat, fish, eggs, onion, garlic, root vegetables)</li>
           <li>Marks unclear or ambiguous ingredients for manual verification</li>
           <li>Cannot guarantee manufacturer accuracy. Formulations can change at any time.</li>
-          <li>The result depends on your mode: switch between Everyday, Temple, Paryushan and Greens+ with the bar at the top of the page or under any result. <a href="./modes.html" class="how-link">What each mode means</a></li>
+          <li>The result depends on your mode: switch between Everyday, Temple, Paryushan and Greens+ with the pills at the top of the page or under any result. <a href="./modes.html" class="how-link">Learn what each mode means →</a></li>
         </ul>
       </details>
 
@@ -503,13 +521,12 @@
           <a href="./howitworks.html" class="footer-link">How it works</a>
           <a href="./modes.html" class="footer-link">Modes</a>
           <button type="button" class="footer-link footer-link--btn" data-consent-manage>Privacy choices</button>
-          <a href="mailto:hello@shallweai.com?subject=Jaini%20feedback" class="footer-link">Contact / Report issue</a>
+          <a href="mailto:hello@swapncore.com?subject=Jaini%20feedback" class="footer-link">Contact / Report issue</a>
         </nav>
         <p class="footer-legal">
           Jaini is an informational tool only. It does not certify products, does not replace reading the label, and does not provide medical, nutritional, or religious advice.
         </p>
-        <p class="footer-copy">&copy; 2026 Jaini &middot; <a href="./privacy.html" class="footer-link">Camera &amp; data disclosure</a></p>
-        <p class="footer-family">Jaini is a product of <a href="https://shallweai.com" rel="noopener">Shall We AI</a>.</p>
+        <p class="footer-copy">© 2026 Jaini · <a href="./privacy.html" class="footer-link">Camera &amp; data disclosure</a></p>
       </div>
     </footer>
 
@@ -528,6 +545,7 @@
         <div id="missingStep1" class="missing-step">
           <!-- Barcode chip -->
           <div class="missing-barcode-chip" id="missingBarcodeChip">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="2" height="18"/><rect x="7" y="3" width="1" height="18"/><rect x="10" y="3" width="3" height="18"/><rect x="15" y="3" width="1" height="18"/><rect x="18" y="3" width="3" height="18"/></svg>
             <span id="missingBarcodeDisplay"></span>
           </div>
           <!-- Hidden input keeps value for form submission -->
@@ -562,6 +580,7 @@
             <p id="missingIngredientsHelp" class="field-help" aria-live="polite">Copy the list exactly as printed, including anything in brackets.</p>
 
             <p class="missing-unverified-note">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
               <span>A result from ingredients you typed is marked <strong>unverified</strong>: our reviewers have not checked it against the pack. Always read the label.</span>
             </p>
 
@@ -667,6 +686,7 @@
 
         <!-- ── Sent state: check your email ──────────────── -->
         <div id="authSentStep" class="hidden">
+          <div class="auth-sent-icon" aria-hidden="true">✉</div>
           <h2 class="modal-title">Check your email</h2>
           <p class="auth-modal-sub">We sent a sign-in link to<br><strong id="authSentEmail"></strong></p>
           <div class="auth-open-email-btns">
@@ -725,6 +745,7 @@
         </div>
 
         <div id="reportSuccessBody" class="report-success hidden" role="status">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
           <p>Thanks. Your report helps improve Jaini. You can close this window.</p>
         </div>
 

@@ -71,10 +71,10 @@ export const STATUS_META = Object.fromEntries(
 // vegetables and sprouts on top of Temple, and apply the same checks as each
 // other. The generated descriptions said fungi arrived with Paryushan.
 const MODE_DESC = {
-  everyday_jain: "No meat, fish, egg, onion, garlic, root vegetables or honey",
-  temple_mode: "Everyday, plus yeast, mushrooms, fermented foods and alcohol",
-  paryushan_mode: "Temple, plus leafy greens, green vegetables and sprouts",
-  greens_sensitive_mode: "Same checks as Paryushan, for other days of the year",
+  everyday_jain: "Avoids meat, fish, eggs, onion, garlic, root vegetables and honey",
+  temple_mode: "Everyday rules, plus yeast, mushrooms, fermented foods and alcohol",
+  paryushan_mode: "Temple rules, plus leafy greens, green vegetables and sprouts",
+  greens_sensitive_mode: "The same checks as Paryushan, for other days of the year",
 };
 
 export const PROFILES = _PROFILES_BASE.map(p => ({ ...p, desc: MODE_DESC[p.id] || p.desc }));

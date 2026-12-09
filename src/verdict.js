@@ -960,8 +960,8 @@ function renderRateLimit(data) {
   const p = document.createElement("p");
   p.appendChild(document.createTextNode(`You've used ${count} of ${limit} free lookups today. Your limit resets on ${reset}. Contact `));
   const a = document.createElement("a");
-  a.href = "mailto:hello@shallweai.com";
-  a.textContent = "hello@shallweai.com";
+  a.href = "mailto:hello@swapncore.com";
+  a.textContent = "hello@swapncore.com";
   p.appendChild(a);
   p.appendChild(document.createTextNode(" to request an increase."));
 
