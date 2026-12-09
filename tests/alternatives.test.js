@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi } from "vitest";
 
-vi.stubGlobal("window", { location: { hostname: "jain.swapncore.com" } });
+vi.stubGlobal("window", { location: { hostname: "jaini.shallweai.com" } });
 
 const { alternativeBadge, alternativesModeNote, disclosureFor, isAffiliateUrl } =
   await import("../src/alternatives.js");

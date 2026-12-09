@@ -14,7 +14,7 @@ vi.stubGlobal("localStorage", {
   removeItem: vi.fn(),
 });
 vi.stubGlobal("window", {
-  location: { hostname: "jain.swapncore.com" },
+  location: { hostname: "jaini.shallweai.com" },
   crypto: { randomUUID: () => "test-uuid-1234" },
 });
 

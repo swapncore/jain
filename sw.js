@@ -46,7 +46,9 @@
 // v20: nouns for the ANIMAL_FAT and ANIMAL_DERIVED reasons.
 // v21: alternatives open through the tracked click_url.
 // v22: emailed sign-in links on iPhone are handed to the app (src/applink.js).
-const CACHE_NAME = "jaini-v22";
+// v23: domain move to jaini.shallweai.com (canonical/og URLs, contact address,
+// share-image footer). Same code paths; a purge keeps nobody on old markup.
+const CACHE_NAME = "jaini-v23";
 const CACHE_API = "jaini-api-v2";
 const MAX_API_ENTRIES = 100;
 

@@ -3,4 +3,4 @@ Allow: /
 Disallow: /dashboard/
 Disallow: /tests/
 
-Sitemap: https://jain.swapncore.com/sitemap.xml
+Sitemap: https://jaini.shallweai.com/sitemap.xml

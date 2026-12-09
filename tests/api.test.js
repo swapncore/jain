@@ -15,10 +15,10 @@ vi.stubGlobal("localStorage", {
 
 // Mock window and its properties
 vi.stubGlobal("window", {
-  location: { hostname: "jain.swapncore.com" },
+  location: { hostname: "jaini.shallweai.com" },
   crypto: { randomUUID: () => "test-uuid-1234" },
 });
-vi.stubGlobal("location", { hostname: "jain.swapncore.com" });
+vi.stubGlobal("location", { hostname: "jaini.shallweai.com" });
 
 import { fetchWithTimeout, getApiBase, getClientId } from "../src/api.js";
 

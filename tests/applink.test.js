@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { appSignInUrl, shouldOfferApp, webFinishUrl, isIosBrowser } from "../src/applink.js";
 
-const LINK = "https://jain.swapncore.com/?apiKey=AIza&oobCode=abc123&mode=signIn&lang=en";
+const LINK = "https://jaini.shallweai.com/?apiKey=AIza&oobCode=abc123&mode=signIn&lang=en";
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1";
 const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 Safari/605.1.15";
 
@@ -10,8 +10,8 @@ describe("handing a sign-in link to the app", () => {
     expect(appSignInUrl(LINK)).toBe("jaini://auth?apiKey=AIza&oobCode=abc123&mode=signIn&lang=en");
   });
   it("returns null when the page is not a sign-in link", () => {
-    expect(appSignInUrl("https://jain.swapncore.com/")).toBeNull();
-    expect(appSignInUrl("https://jain.swapncore.com/?b=0049000006346")).toBeNull();
+    expect(appSignInUrl("https://jaini.shallweai.com/")).toBeNull();
+    expect(appSignInUrl("https://jaini.shallweai.com/?b=0049000006346")).toBeNull();
     expect(appSignInUrl("")).toBeNull();
   });
   it("never forwards the web=1 flag or a fragment", () => {
@@ -34,6 +34,6 @@ describe("handing a sign-in link to the app", () => {
   });
   it("builds the finish-on-web link", () => {
     expect(webFinishUrl(LINK)).toBe(LINK + "&web=1");
-    expect(webFinishUrl("https://jain.swapncore.com/")).toBe("https://jain.swapncore.com/?web=1");
+    expect(webFinishUrl("https://jaini.shallweai.com/")).toBe("https://jaini.shallweai.com/?web=1");
   });
 });
