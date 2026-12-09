@@ -48,10 +48,10 @@
 // v22: emailed sign-in links on iPhone are handed to the app (src/applink.js).
 // v23: domain move to jaini.shallweai.com (canonical/og URLs, contact address,
 // share-image footer). Same code paths; a purge keeps nobody on old markup.
-// v24: visual redesign ("the label reader"): new style.css, self-hosted Manrope
+// v24/v25: visual redesign ("the label reader"): new style.css, self-hosted Manrope
 // (assets/manrope-latin.woff2), new header/footer/page markup in every HTML page.
 // logo-header.png is no longer shown anywhere, so it left the precache list.
-const CACHE_NAME = "jaini-v24";
+const CACHE_NAME = "jaini-v25";
 const CACHE_API = "jaini-api-v2";
 const MAX_API_ENTRIES = 100;
 

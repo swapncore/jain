@@ -52,6 +52,7 @@
   --v-uncertain:  #3b5b8c;
   --v-notjain:    #b3261e;
   --v-nodata:     #5b6770;
+  --v-restricted-text: #a35505;  /* amber as text on the ground: 4.5:1 */
 
   --danger:     #b3261e;
   --danger-text:#a3201a;
@@ -164,7 +165,7 @@ body.modal-open { overflow: hidden; }
 
 .header-brand { display: flex; flex-direction: column; justify-content: center; line-height: 1; min-width: 0; }
 .wordmark {
-  display: inline-flex; align-items: center; gap: 5px;
+  display: inline-flex; align-items: center; gap: 5px; min-height: 44px; margin-bottom: -10px;
   font-size: 1.5rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1;
   color: var(--bar-text); text-decoration: none;
 }
@@ -960,7 +961,7 @@ details.card > .card-sub { margin-bottom: 4px; }
 @media (max-width: 760px) { .table-scroll-hint { display: block; } }
 .status-word { font-weight: 800; }
 .status-word--red { color: var(--v-notjain); }
-.status-word--yellow { color: var(--v-restricted); }
+.status-word--yellow { color: var(--v-restricted-text); }
 .status-word--orange { color: var(--v-uncertain); }
 .status-word--green { color: var(--v-friendly); }
 :root[data-theme="dark"] .status-word--red { color: #ff8a82; }
@@ -968,7 +969,7 @@ details.card > .card-sub { margin-bottom: 4px; }
 :root[data-theme="dark"] .status-word--orange { color: #8fb0e3; }
 :root[data-theme="dark"] .status-word--green { color: #5fd183; }
 .hiw-table .cell-ok { color: var(--v-friendly); font-weight: 700; }
-.hiw-table .cell-restricted { color: var(--v-restricted); font-weight: 700; }
+.hiw-table .cell-restricted { color: var(--v-restricted-text); font-weight: 700; }
 .hiw-table .cell-no { color: var(--v-notjain); font-weight: 700; }
 :root[data-theme="dark"] .hiw-table .cell-ok { color: #5fd183; }
 :root[data-theme="dark"] .hiw-table .cell-restricted { color: #f2a14a; }
@@ -996,4 +997,14 @@ details.card > .card-sub { margin-bottom: 4px; }
 }
 @media (min-width: 960px) {
   .legal-page > .page-head + p, .legal-page > .page-head + .info-callout { padding-top: 20px; }
+}
+
+.header-by a { position: relative; }
+.header-by a::after { content: ""; position: absolute; inset: -16px -8px; }
+.history-header .btn-link, #clearHistoryBtn { min-width: 44px; justify-content: center; }
+.footer-link, .footer-link--btn { min-width: 44px; }
+@media (min-width: 720px) { .wordmark { margin-bottom: 0; } }
+@media (max-width: 359px) {
+  .manual-form input { font-size: 1.0625rem; letter-spacing: 0.01em; padding-inline: 10px; }
+  #checkBtn { min-width: 76px; padding: 0 14px; }
 }
