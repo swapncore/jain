@@ -30,6 +30,7 @@
       <li><a href="#" class="nav-link" data-tab="ai-review"><span class="nav-icon">&#129302;</span> AI Review <span class="ai-queue-badge" id="aiQueueBadge" style="display:none;"></span></a></li>
       <li><a href="#" class="nav-link" data-tab="reports"><span class="nav-icon">&#128196;</span> Reports</a></li>
       <li><a href="#" class="nav-link" data-tab="brands"><span class="nav-icon">&#127980;</span> Brands / Partners</a></li>
+      <li><a href="#" class="nav-link" data-tab="verification"><span class="nav-icon">&#10003;</span> Verification <span class="ai-queue-badge" id="verifBadge" style="display:none;"></span></a></li>
       <li><a href="#" class="nav-link" data-tab="placements"><span class="nav-icon">&#128204;</span> Ad Placements</a></li>
       <li><a href="#" class="nav-link" data-tab="email"><span class="nav-icon">&#9993;</span> Email</a></li>
     </ul>
@@ -355,6 +356,101 @@
         </div>
       </section>
 
+      <!-- Verification tab: brand verification pipeline (evidence over statistics) -->
+      <section id="tab-verification" class="tab-panel">
+        <div class="info-box verif-doctrine">
+          An ambiguous ingredient stays <strong>Uncertain</strong> until there is evidence: the brand confirms in writing,
+          or you check a documentary source (the brand's own FAQ, a recognised certification, a pack photo).
+          Drafts are never sent automatically: approve them, export, and send from your own mailbox.
+        </div>
+        <div class="verif-chips" id="verifChips"></div>
+        <div class="toolbar">
+          <select id="verifStatus">
+            <option value="open">Open</option>
+            <option value="queued">Queued</option>
+            <option value="drafted">Drafted</option>
+            <option value="approved">Approved</option>
+            <option value="sent">Sent</option>
+            <option value="answered">Answered</option>
+            <option value="resolved">Resolved</option>
+            <option value="no_reply">No reply</option>
+            <option value="expired">Expired</option>
+            <option value="">All</option>
+          </select>
+          <input type="text" id="verifBrand" placeholder="Brand filter" class="verif-input">
+          <button class="btn-secondary btn-sm" id="verifRefresh">Refresh</button>
+          <div style="flex:1;"></div>
+          <input type="email" id="verifReplyTo" placeholder="Reply-to address for export" class="verif-input">
+          <input type="text" id="verifSender" placeholder="Your name" class="verif-input verif-input-sm">
+          <button class="btn-secondary btn-sm" id="verifExportCsv">Export approved (CSV)</button>
+          <button class="btn-secondary btn-sm" id="verifExportEml">Export approved (.eml)</button>
+          <button class="btn-ghost btn-sm" id="verifSweep">Expiry sweep (dry run)</button>
+        </div>
+        <div class="section-card">
+          <h3 class="section-title">Queue</h3>
+          <table class="data-table" id="verifTable">
+            <thead><tr><th>#</th><th>Priority</th><th>Brand</th><th>Ingredient</th><th>Products</th><th>Demand</th><th>Status</th><th>Contact</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <div style="text-align:center;padding:12px;"><button class="btn-secondary btn-sm" id="verifMore" style="display:none;">Load more</button></div>
+        </div>
+        <div class="section-card">
+          <h3 class="section-title">Evidence awaiting review</h3>
+          <table class="data-table" id="verifEvidenceTable">
+            <thead><tr><th>#</th><th>Type</th><th>Brand / product</th><th>Ingredient / mark</th><th>Claimed</th><th>Excerpt</th><th>Source</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <pre id="verifSweepOut" class="info-box verif-pre" style="display:none;"></pre>
+
+        <div id="verifModal" class="modal" style="display:none;">
+          <div class="modal-content verif-modal">
+            <button class="modal-close" id="verifClose">&times;</button>
+            <div id="verifHeader"></div>
+            <div class="verif-cols">
+              <div>
+                <h4>Questions</h4><ul id="verifQuestions" class="verif-list"></ul>
+                <h4>Products (<span id="verifProductCount"></span>)</h4>
+                <table class="data-table verif-small"><thead><tr><th>Barcode</th><th>Name</th><th>Verdict</th></tr></thead><tbody id="verifProducts"></tbody></table>
+                <h4>Same inquiry (this brand)</h4><ul id="verifGroup" class="verif-list"></ul>
+              </div>
+              <div class="modal-form">
+                <h4>Draft <span class="muted-text" id="verifDraftState"></span></h4>
+                <label>Subject<input type="text" id="verifSubject"></label>
+                <label>Body<textarea id="verifBody" rows="14" class="verif-mono"></textarea></label>
+                <div class="form-actions">
+                  <button type="button" class="btn-secondary btn-sm" id="verifGenerate">Generate draft</button>
+                  <button type="button" class="btn-secondary btn-sm" id="verifSave">Save edits</button>
+                  <button type="button" class="btn-primary btn-sm" id="verifApprove">Approve</button>
+                  <a class="btn-ghost btn-sm" id="verifMailto" href="#" style="display:none;">Open in mail app</a>
+                  <select id="verifSentVia"><option value="founder_mailbox">Sent from my mailbox</option><option value="contact_form">Sent via contact form</option></select>
+                  <button type="button" class="btn-secondary btn-sm" id="verifMarkSent">Mark sent</button>
+                </div>
+                <h4>Record the brand's reply</h4>
+                <label>Reply text (paste it)<textarea id="verifReply" rows="5"></textarea></label>
+                <label>Outcome<select id="verifOutcome">
+                  <option value="plant">Plant-derived</option><option value="microbial">Microbial</option>
+                  <option value="animal">Animal-derived</option><option value="mixed">Mixed (depends on product)</option>
+                  <option value="unknown">Unknown / no clear answer</option></select></label>
+                <label>Evidence URL (optional)<input type="url" id="verifReplyUrl"></label>
+                <div class="verif-concerns">The reply answers:
+                  <label><input type="checkbox" value="source" class="verifConcern"> animal source</label>
+                  <label><input type="checkbox" value="root" class="verifConcern"> root / bulb / tuber</label>
+                  <label><input type="checkbox" value="culture" class="verifConcern"> culture medium</label>
+                </div>
+                <div class="form-actions"><button type="button" class="btn-primary btn-sm" id="verifRecordReply">Record reply</button></div>
+                <h4>Evidence for this request</h4>
+                <ul id="verifRequestEvidence" class="verif-list"></ul>
+              </div>
+            </div>
+            <p id="verifMsg" class="muted-text"></p>
+          </div>
+        </div>
+        <div id="verifPhotoModal" class="modal" style="display:none;">
+          <div class="modal-content"><button class="modal-close" id="verifPhotoClose">&times;</button><img id="verifPhotoImg" alt="Evidence photo" style="max-width:100%;"></div>
+        </div>
+      </section>
+
       <!-- Ad Placements tab -->
       <section id="tab-placements" class="tab-panel">
         <div class="toolbar">
@@ -417,5 +513,6 @@
 </div>
 
 <script src="dashboard.js"></script>
+<script src="verification.js"></script>
 </body>
 </html>
