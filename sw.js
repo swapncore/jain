@@ -40,7 +40,8 @@
 // favicon.ico, square icons). Every changed module is a cached app-shell
 // asset, so returning users must move off v15 or they run old JS against the
 // new markup.
-const CACHE_NAME = "jaini-v16";
+// v17: reload once when a new worker takes over (lib/sw-reload.js).
+const CACHE_NAME = "jaini-v17";
 const CACHE_API = "jaini-api-v2";
 const MAX_API_ENTRIES = 100;
 
@@ -57,6 +58,7 @@ const APP_SHELL = [
   "/index.html",
   "/style.css",
   "/app.js",
+  "/lib/sw-reload.js",
   "/auth.js",
   "/favorites.js",
   "/monetization.js",
