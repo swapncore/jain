@@ -113,7 +113,9 @@ export async function fetchAndRenderAlternatives(barcode, status, requestId, get
       // Anchor OUT to the exact product on Amazon — never an in-app re-scan.
       const link = document.createElement("a");
       link.className = "alt-link";
-      link.href = a.affiliate_url;
+      // click_url (our domain) logs the tap, then redirects to the tagged product
+      // page; fall back to the direct link for any response that lacks it.
+      link.href = (typeof a.click_url === "string" && a.click_url.startsWith("https://")) ? a.click_url : a.affiliate_url;
       link.target = "_blank";
       link.rel = "noopener noreferrer sponsored";
       link.setAttribute("aria-label", `Shop ${sanitizeText(a.product_name)} on Amazon (opens in a new tab)`);

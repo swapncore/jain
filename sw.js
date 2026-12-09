@@ -44,7 +44,8 @@
 // v18: that reload returns to the link the visitor opened.
 // v19: wrong-check-digit sentence matches the server and the app.
 // v20: nouns for the ANIMAL_FAT and ANIMAL_DERIVED reasons.
-const CACHE_NAME = "jaini-v20";
+// v21: alternatives open through the tracked click_url.
+const CACHE_NAME = "jaini-v21";
 const CACHE_API = "jaini-api-v2";
 const MAX_API_ENTRIES = 100;
 
