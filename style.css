@@ -394,7 +394,7 @@ textarea.form-input { min-height: 120px; resize: vertical; line-height: 1.5; fon
 .field-help-ok { color: var(--ink-2); font-weight: 600; }
 
 .free-scan-hint { font-size: 0.8125rem; color: var(--muted); }
-body:has(.limit-notice) .free-scan-hint { display: none; }
+body:has(.limit-notice) .free-scan-hint, body:has(.limit-notice) .scan-divider { display: none; }
 
 @media (min-width: 820px) {
   .scan-card { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: 40px; row-gap: 14px; }
@@ -486,7 +486,7 @@ body:has(.limit-notice) .free-scan-hint { display: none; }
 .verdict-icon { display: none; }
 .verdict-status { display: flex; flex-direction: column-reverse; gap: 10px; }
 .verdict-label {
-  display: block; font-size: clamp(2.25rem, 10.5vw, 4.75rem); font-weight: 800;
+  display: block; font-size: clamp(1.75rem, 9vw, 4.75rem); font-weight: 800;
   line-height: 0.98; letter-spacing: -0.04em; text-wrap: balance; overflow-wrap: anywhere;
 }
 .verdict-mode { font-size: 0.875rem; font-weight: 700; letter-spacing: 0.01em; opacity: 0.92; }
@@ -560,7 +560,7 @@ body:has(.limit-notice) .free-scan-hint { display: none; }
 /* Unknown and not found: plain statements with one action */
 .unknown-guidance, .not-found-state { display: flex; flex-direction: column; gap: 14px; max-width: 40rem; }
 .unknown-guidance-lead, .not-found-primary { font-size: 1.1875rem; font-weight: 600; line-height: 1.4; }
-.not-found-primary { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; }
+.not-found-primary { font-size: 1.1875rem; font-weight: 800; }
 .not-found-secondary { font-size: 1rem; color: var(--ink-2); }
 .unknown-guidance-actions, .not-found-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .unknown-guidance-actions .btn-primary, .not-found-actions .btn-primary { flex: 1 1 15rem; }
@@ -909,6 +909,7 @@ details.card > .card-sub { margin-bottom: 4px; }
   margin-inline: auto; padding: 32px 0 64px;
   display: block;
 }
+.legal-page .page-head { margin-bottom: 8px; }
 .legal-page h1 {
   font-size: clamp(2rem, 7vw, 3.25rem); font-weight: 800; letter-spacing: -0.035em; line-height: 1.04;
   border-top: 4px solid var(--ink); padding-top: 16px;
@@ -932,12 +933,9 @@ details.card > .card-sub { margin-bottom: 4px; }
 @media (min-width: 960px) {
   .legal-page { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 44rem); column-gap: 72px; align-items: start; }
   .legal-page > * { grid-column: 2; }
-  .legal-page > h1 { grid-column: 1; grid-row: 1; }
-  .legal-page > .last-updated { grid-column: 1; grid-row: 2; margin-top: 12px; font-size: 1rem; }
-  .legal-page > h2:first-of-type, .legal-page > h1 + p, .legal-page > .last-updated + * { margin-top: 0; }
-  .legal-page > h1 + .last-updated + * { margin-top: 0; }
-  .legal-page > h2:first-of-type { margin-top: 0; }
-  .legal-page > .info-callout { margin-top: 0; }
+  .legal-page > .page-head { grid-column: 1; grid-row: 1 / span 200; position: sticky; top: 24px; }
+  .legal-page > .page-head + * { margin-top: 0; }
+  .legal-page .last-updated { font-size: 1rem; }
 }
 
 .info-callout { margin: 24px 0 8px; padding: 14px 0; border-top: var(--rule-mid) solid var(--ink); border-bottom: var(--rule-mid) solid var(--ink); background: none; }
@@ -985,3 +983,17 @@ details.card > .card-sub { margin-bottom: 4px; }
 /* One gold action per screen: notices use ink */
 .limit-notice .btn-primary { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
 .limit-notice .btn-primary:hover:not(:disabled) { background: var(--ink-2); border-color: var(--ink-2); color: var(--on-ink); }
+
+.missing-tabs { margin-top: 18px; }
+.open-in-app::before {
+  content: "Jaini"; position: absolute; top: 18px; left: max(var(--gutter), calc((100% - var(--wrap)) / 2));
+  font-size: 1.625rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--bar-text);
+}
+.scan-trigger-area.hidden ~ .free-scan-hint { grid-column: 1 / -1; }
+@media (min-width: 900px) {
+  .result-card > .findings-section, .result-card > .full-list, .result-card > .community-section,
+  .result-card > .alternatives-section, .result-card > .inline-disclaimer, .result-card > .unknown-guidance { max-width: 50rem; }
+}
+@media (min-width: 960px) {
+  .legal-page > .page-head + p, .legal-page > .page-head + .info-callout { padding-top: 20px; }
+}
