@@ -604,12 +604,16 @@ export function renderFreeLimitReached({ message = "", sharedBarcode = "", previ
 // the source of truth.
 export function countFreeScan(serverRemaining = null, { exempt = false, quiet = false } = {}) {
   if (Auth.isSignedIn()) return;
-  if (exempt && serverRemaining == null) { updateFreeScanHint(); return; }
-  const remaining = recordServerLookup(serverRemaining);
+  // An exempt lookup with no number from the server changes nothing; it still
+  // shows where the allowance stands, so the warning does not vanish when the
+  // same product is re-checked in another mode.
+  const remaining = exempt && serverRemaining == null
+    ? freeScansRemaining()
+    : recordServerLookup(serverRemaining);
   // quiet: the count is recorded but there is no result on screen to put the
   // note under (the lookup is being re-run in another mode).
-  if (!exempt && !quiet && remaining < FREE_SCAN_LIMIT) {
-    showFreeScanBanner(remaining, _openAuthModalFn);
+  if (!quiet && remaining < FREE_SCAN_LIMIT) {
+    showFreeScanBanner(remaining, _openAuthModalFn, { justUsed: !exempt });
   }
   updateFreeScanHint();
 }

@@ -3929,7 +3929,7 @@ body.modal-open {
 .not-found-secondary { max-width: none; color: var(--text-2); font-size: 0.9rem; }
 .not-found-primary { font-size: 1rem; }
 .not-found-actions { justify-content: flex-start; margin-top: 0.25rem; }
-.not-found-actions .btn { flex: 1 1 12rem; justify-content: center; }
+.not-found-actions .btn { flex: 1 1 auto; justify-content: center; min-height: 48px; }
 .not-found-retry { align-self: flex-start; min-height: 44px; }
 
 /* "Does this look right?" on its own line, the two answers side by side. */
@@ -4088,3 +4088,18 @@ body.modal-open {
 [data-theme="dark"] .hiw-table tbody th { background: transparent; }
 [data-theme="dark"] .hiw-table tr:nth-child(even) th { background: var(--surface-2); }
 .skip-link { min-height: 44px; display: inline-flex; align-items: center; }
+/* Free-scan note: the words on the left, Sign in on the right, one row. */
+.scan-allowance-note:not(.hidden) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  padding-top: 0.2rem;
+  padding-bottom: 0.2rem;
+}
+.scan-allowance-note .free-scan-signin { flex: 0 0 auto; padding: 0 0.4rem; }
+/* Alternatives: room for the whole name (three lines covers the longest in
+   the catalogue at phone width). */
+.alt-name { -webkit-line-clamp: 3; line-clamp: 3; }
+.demo-chip { min-height: 44px; }
+.header-nav .nav-link { display: inline-flex; align-items: center; min-height: 44px; }

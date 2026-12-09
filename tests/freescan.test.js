@@ -146,3 +146,17 @@ describe("recordServerLookup", () => {
     expect(isFreeScanExhausted()).toBe(false);
   });
 });
+
+// The line shown under a result. It has to stay true for a result that cost
+// nothing (an example, a re-check in another mode).
+describe("freeScanNoteText", async () => {
+  const { freeScanNoteText } = await import("../src/ui.js");
+  it("counts down in plain words", () => {
+    expect(freeScanNoteText(2)).toBe("2 free scans left today.");
+    expect(freeScanNoteText(1)).toBe("1 free scan left today.");
+  });
+  it("says 'that was your last' only for the scan that used it", () => {
+    expect(freeScanNoteText(0)).toBe("That was your last free scan today. Sign in to keep scanning.");
+    expect(freeScanNoteText(0, { justUsed: false })).toBe("No free scans left today. Sign in to keep scanning.");
+  });
+});

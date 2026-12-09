@@ -284,7 +284,7 @@ describe("the free-scan wall", () => {
     await first;
     await settle();
     expect(shown().status).toBe("Jain-friendly");
-    expect(page.el("scanAllowanceNote").textContent).toContain("That was your last free scan today.");
+    expect(page.el("scanAllowanceNote").textContent).toContain("That was your last free scan today. Sign in to keep scanning.");
 
     // A fourth product: refused before any request is made.
     await fetchVerdict("8906010501570");

@@ -142,25 +142,34 @@ export function showFormMsg(modal, message, type = "success") {
  * off-screen, and removed itself after 8 seconds, so the last free scan
  * passed with no visible warning.
  */
-export function freeScanNoteText(remaining) {
-  return remaining <= 0
-    ? "That was your last free scan today."
-    : remaining === 1
-      ? "1 free scan left today."
-      : `${remaining} free scans left today.`;
+export function freeScanNoteText(remaining, { justUsed = true } = {}) {
+  if (remaining <= 0) {
+    return justUsed
+      ? "That was your last free scan today. Sign in to keep scanning."
+      : "No free scans left today. Sign in to keep scanning.";
+  }
+  return remaining === 1 ? "1 free scan left today." : `${remaining} free scans left today.`;
 }
 
-export function showFreeScanBanner(remaining, openAuthModalFn) {
+/**
+ * @param {number} remaining free scans left today
+ * @param {Function} openAuthModalFn opens the sign-in sheet (on the tap only)
+ * @param {object} [opts]
+ * @param {boolean} [opts.justUsed] this result used a free scan (false for an
+ *        example or a re-check, which cost nothing)
+ */
+export function showFreeScanBanner(remaining, openAuthModalFn, { justUsed = true } = {}) {
   const slot = document.getElementById("scanAllowanceNote");
   if (!slot) return;
 
   const text = document.createElement("span");
-  text.textContent = `${freeScanNoteText(remaining)} `;
+  text.textContent = freeScanNoteText(remaining, { justUsed });
 
   const link = document.createElement("button");
   link.type = "button";
   link.className = "free-scan-signin";
-  link.textContent = "Sign in to keep scanning";
+  link.textContent = "Sign in";
+  link.setAttribute("aria-label", "Sign in to keep scanning");
   link.addEventListener("click", () => openAuthModalFn?.("Sign in to keep scanning"));
 
   slot.replaceChildren(text, link);

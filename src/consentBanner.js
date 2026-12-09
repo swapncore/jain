@@ -172,6 +172,8 @@ export function openConsentPrompt({ manage = false } = {}) {
       : "";
     state.classList.toggle("hidden", !_dismissible);
   }
+  const allow = _modal.querySelector('[data-consent="essential"]');
+  if (allow) allow.textContent = _dismissible && canScan() ? "Keep scanning on" : "Allow scanning";
   if (decline) decline.textContent = _dismissible && canScan() ? "Turn scanning off" : "Not now";
   close?.classList.toggle("hidden", !_dismissible);
 
