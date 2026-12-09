@@ -4,7 +4,16 @@
       {
         "appIDs": ["XVD66LAV3K.com.swapncore.jaini"],
         "components": [
-          { "/": "/*" }
+          {
+            "/": "/",
+            "?": { "b": "?*" },
+            "comment": "Shared product link: /?b=<barcode> with an optional &p=<mode>"
+          },
+          {
+            "/": "/index.html",
+            "?": { "b": "?*" },
+            "comment": "The same link with index.html spelled out"
+          }
         ]
       }
     ]
