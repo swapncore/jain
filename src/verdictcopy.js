@@ -61,6 +61,8 @@ const HEADLINE = {
 // Reason codes as the noun phrase that finishes "Contains ...".
 const CONTAINS_NOUN = {
   MEAT: "meat or fish",
+  ANIMAL_FAT: "animal fat",
+  ANIMAL_DERIVED: "animal-derived ingredients",
   GELATIN: "gelatin",
   RENNET: "animal rennet",
   CARMINE_E120: "carmine (E120, from insects)",
