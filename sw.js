@@ -42,7 +42,8 @@
 // new markup.
 // v17: reload once when a new worker takes over (lib/sw-reload.js).
 // v18: that reload returns to the link the visitor opened.
-const CACHE_NAME = "jaini-v18";
+// v19: wrong-check-digit sentence matches the server and the app.
+const CACHE_NAME = "jaini-v19";
 const CACHE_API = "jaini-api-v2";
 const MAX_API_ENTRIES = 100;
 
