@@ -40,6 +40,39 @@ function renderModeDesc(profileId) {
   if (!p) return;
   if (name) name.textContent = `${p.label} mode`;
   if (text) text.textContent = p.desc;
+  const toggleName = document.getElementById("modeToggleName");
+  if (toggleName) toggleName.textContent = `${p.label} mode`;
+}
+
+// ── Phones: the bar folds into the check block as a one-line row ────────────
+// On a phone the four segments, the description and the help link cost about
+// 130px above the fold. Below this width the bar moves into the check block
+// and shows only "Everyday mode / Change"; tapping it opens the same
+// four-segment control. Wider than this the bar stays in the header, as is.
+const PHONE_QUERY = "(max-width: 819px)";
+
+function setMode_open(bar, open) {
+  bar.classList.toggle("mode-open", open);
+  bar.querySelector("#modeToggle")?.setAttribute("aria-expanded", open ? "true" : "false");
+}
+
+function initPhoneFold(bar) {
+  const mq = typeof window !== "undefined" && window.matchMedia ? window.matchMedia(PHONE_QUERY) : null;
+  const home = bar.parentElement; // the site header
+  if (!mq || !home) return;
+  const place = () => {
+    const heading = document.getElementById("scan-heading");
+    if (mq.matches && heading) {
+      heading.after(bar);
+      bar.classList.add("mode-fold");
+    } else {
+      home.appendChild(bar);
+      bar.classList.remove("mode-fold");
+      setMode_open(bar, false);
+    }
+  };
+  place();
+  if (mq.addEventListener) mq.addEventListener("change", place);
 }
 
 // ── Profile selector initialization ─────────────────────────────────────────
@@ -70,13 +103,17 @@ export function initProfileSelector({ onProfileChange } = {}) {
     btn.addEventListener("click", () => {
       const prev = getActiveProfile();
       setActiveProfile(p.id);
+      setMode_open(bar, false); // phones: fold again once a mode is picked
       if (prev !== p.id && onProfileChange) {
         onProfileChange(p.id, prev);
       }
     });
     pills.appendChild(btn);
   });
-  bar.appendChild(pills);
+  const body = document.createElement("div");
+  body.id = "modeBarBody";
+  body.className = "mode-body";
+  body.appendChild(pills);
 
   // Active mode's description + link to the full explanation.
   const desc = document.createElement("p");
@@ -90,13 +127,31 @@ export function initProfileSelector({ onProfileChange } = {}) {
   const text = document.createElement("span");
   text.id = "modeDescText";
   desc.append(name, sep, text);
-  bar.appendChild(desc);
+  body.appendChild(desc);
 
   const help = document.createElement("a");
   help.className = "mode-help-link";
   help.href = "./modes.html";
   help.textContent = "What do the modes mean?";
-  bar.appendChild(help);
+  body.appendChild(help);
+
+  // One-line summary row, shown on phones only (see initPhoneFold and CSS).
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.id = "modeToggle";
+  toggle.className = "mode-toggle";
+  toggle.setAttribute("aria-expanded", "false");
+  toggle.setAttribute("aria-controls", "modeBarBody");
+  const toggleName = document.createElement("span");
+  toggleName.id = "modeToggleName";
+  toggleName.className = "mode-toggle-name";
+  const toggleAct = document.createElement("span");
+  toggleAct.className = "mode-toggle-act";
+  toggleAct.textContent = "Change";
+  toggle.append(toggleName, toggleAct);
+  toggle.addEventListener("click", () => setMode_open(bar, !bar.classList.contains("mode-open")));
+  bar.append(toggle, body);
+  initPhoneFold(bar);
 
   renderModeDesc(current);
 }

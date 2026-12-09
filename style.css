@@ -1008,3 +1008,42 @@ details.card > .card-sub { margin-bottom: 4px; }
   .manual-form input { font-size: 1.0625rem; letter-spacing: 0.01em; padding-inline: 10px; }
   #checkBtn { min-width: 76px; padding: 0 14px; }
 }
+
+/* ============================================================
+   PHONES (under 820px)
+   1. The mode bar folds into the check block as a one-line row.
+   2. After a result, the heading and check block fold to one row
+      ("Scan another") so the verdict is the first thing on screen.
+   ============================================================ */
+.mode-toggle, .scan-expand { display: none; }
+.mode-body { display: contents; }
+
+@media (max-width: 819px) {
+  .header-mode.mode-fold { background: none; border: 0; padding: 0; display: block; }
+  .mode-fold .mode-toggle {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 0;
+    background: none; border: 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+    font-size: 1rem; font-weight: 800; text-align: left; cursor: pointer;
+  }
+  .mode-toggle-act { font-size: 0.875rem; font-weight: 700; color: var(--teal); text-decoration: underline; text-underline-offset: 0.18em; text-decoration-thickness: 1.5px; }
+  .mode-fold:not(.mode-open) .mode-body { display: none; }
+  .mode-fold.mode-open .mode-body { display: grid; gap: 8px; padding: 12px 0 4px; }
+  .mode-fold.mode-open .mode-toggle { border-bottom: 0; }
+  .mode-fold .mode-help-link { margin-top: -10px; }
+
+  body:has(#resultSection:not(.hidden)) .home-title {
+    position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap;
+  }
+  body:has(#resultSection:not(.hidden)) .main-content { padding-top: 12px; }
+  body:has(#resultSection:not(.hidden)) .scan-card { padding-top: 4px; gap: 12px; }
+  body:has(#resultSection:not(.hidden)) .home-hero + .scan-card { margin-top: 0; }
+  body:has(#resultSection:not(.hidden)) #resultSection { margin-top: 16px; }
+  body:has(#resultSection:not(.hidden)) .scan-card > .card-heading { display: none; }
+  body:has(#resultSection:not(.hidden)) .scan-card > .scan-expand {
+    display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 52px; padding: 0;
+    background: none; border: 0; font-size: 1.125rem; font-weight: 800; letter-spacing: -0.01em; text-align: left; cursor: pointer;
+  }
+  .scan-expand::after { content: "+"; font-size: 1.5rem; font-weight: 600; width: 24px; text-align: center; }
+  .scan-card--open > .scan-expand::after { content: "\2013"; }
+  body:has(#resultSection:not(.hidden)) .scan-card:not(.scan-card--open) > :is(.mode-fold, .scan-trigger-area, .manual-form, .free-scan-hint, #newScanBtn) { display: none; }
+}
