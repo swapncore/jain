@@ -5,7 +5,7 @@ Branches (all named `domain-shallweai`, in git worktrees):
 
 | Repo | Worktree | Becomes |
 |---|---|---|
-| web | `/Users/swapn/JainYuka/jain_dom` | pushed to `jayneelv68/jaini-web` `main` (the NEW site) |
+| web | `/Users/swapn/JainYuka/jain_dom` | pushed to `shallweai/jaini-web` `main` (the NEW site) |
 | redirect | `/Users/swapn/JainYuka/jain_redirect` (own git repo) | a commit on `swapncore/jain` `main` replacing the old site |
 | backend | `/Users/swapn/JainYuka/cc_dom` | merged to `swapncore/compliance_core` `main` (Railway deploys) |
 | app | `/Users/swapn/JainYuka/app_dom` | merged to `swapncore/JainiApp`, shipped in the next build |
@@ -15,17 +15,17 @@ email on `shallweai.com` (`hello@` contact and reply-to, `notifications@` sender
 `jain.swapncore.com` keeps working for at least 12 months as a redirect alias.
 
 Two repos, two domains, so there is no gap on either host: the new site lives in
-`jayneelv68/jaini-web` (Pages custom domain `jaini.shallweai.com`); the old repo
+`shallweai/jaini-web` (Pages custom domain `jaini.shallweai.com`); the old repo
 `swapncore/jain` keeps its CNAME `jain.swapncore.com` and, at cutover, receives the redirect site.
 
 ---------------------------------------------------------------------------------------------
 
 ## 1. Founder actions BEFORE cutover (safe, no user impact), in order
 
-1. **DNS: `jaini` CNAME to `jayneelv68.github.io`** (NOT `swapncore.github.io`). Do this first.
+1. **DNS: `jaini` CNAME to `shallweai.github.io`** (NOT `swapncore.github.io`). Do this first.
    It serves the placeholder page today, which lets GitHub issue the HTTPS certificate in advance
-   (up to about an hour). Check: `gh api repos/jayneelv68/jaini-web/pages --jq '.https_certificate.state, .https_enforced'`
-   then `gh api -X PUT repos/jayneelv68/jaini-web/pages -F https_enforced=true` once the cert is `approved`.
+   (up to about an hour). Check: `gh api repos/shallweai/jaini-web/pages --jq '.https_certificate.state, .https_enforced'`
+   then `gh api -X PUT repos/shallweai/jaini-web/pages -F https_enforced=true` once the cert is `approved`.
 2. **Zoho Mail for shallweai.com** (so `hello@` and `verify@` exist; the code already sets Reply-To to
    `hello@shallweai.com`). Add the domain in Zoho, create mailboxes `hello@`, `verify@` (and `dmarc@`
    or an alias, to receive DMARC reports). Add the records Zoho shows: MX (e.g. `mx.zoho.com` 10,
@@ -86,14 +86,14 @@ sign-in and sender defaults stay old), so deploying it early costs nothing. Expe
 ### Step 2. Publish the new site (new domain goes live)
 - `cd /Users/swapn/JainYuka/jain_dom`. The branch already contains the placeholder repo's history merged
   in, so this is a plain fast-forward:
-  `git push https://github.com/jayneelv68/jaini-web.git domain-shallweai:main`
+  `git push https://github.com/shallweai/jaini-web.git domain-shallweai:main`
   (CNAME in the branch is `jaini.shallweai.com`; nothing else to change). If git reports non-fast-forward,
-  someone changed the placeholder: `git fetch https://github.com/jayneelv68/jaini-web.git main && git merge -s ours FETCH_HEAD` and push again.
-- Pages deploys in about 1 minute. Confirm `gh api repos/jayneelv68/jaini-web/pages --jq .cname` is still `jaini.shallweai.com`.
+  someone changed the placeholder: `git fetch https://github.com/shallweai/jaini-web.git main && git merge -s ours FETCH_HEAD` and push again.
+- Pages deploys in about 1 minute. Confirm `gh api repos/shallweai/jaini-web/pages --jq .cname` is still `jaini.shallweai.com`.
 - Verify: site loads at `https://jaini.shallweai.com/`, a scan works (network tab: API calls succeed, no CORS error),
   `/sitemap.xml`, `/robots.txt`, `/.well-known/apple-app-site-association`, `/.well-known/assetlinks.json`,
   `/app-config.json` all return 200; canonical in page source is the new host.
-- Rollback: `git push --force https://github.com/jayneelv68/jaini-web.git b10f4bb:main` restores the placeholder
+- Rollback: `git push --force https://github.com/shallweai/jaini-web.git b10f4bb:main` restores the placeholder
   (b10f4bb is the placeholder commit). The old domain is untouched at this point, so users are unaffected.
 
 ### Step 3. Turn the old domain into the redirect (swapncore/jain main)
@@ -205,6 +205,6 @@ whenever you edit `apiBase`, `minSupportedVersion` or `message` in `jain_dom/app
 | app `src/config/__tests__/remoteConfig.test.js` | `swapncore.com`, `api.swapncore.com`, `evil-swapncore.com`, `notswapncore.com`, `*.swapncore.com` fixtures | Host-validation test cases; `swapncore.com` is still allowed. New cases for `shallweai.com` were added. |
 | app `webHosts.ts` (`LEGACY_WEB_HOST`), `app.json` (second applinks / intent host), backend `settings.py` (`OLD_WEB_ORIGIN`), `email_service.py` `OLD_FROM_EMAIL`, `firebase_admin_helper.py` `OLD_CONTINUE_URL`, web `lib/share.js` (`OLD_ORIGIN`) | `jain.swapncore.com` | Deliberately kept: alias must keep working; defaults stay until env flip. |
 | backend `docs/RUNBOOK.md`, `docs/CLOUDFLARE_TUNNEL.md`, `scripts/cloudflare_tunnel_named.sh`, `terminal2.sh`, `terminal3_verify.sh` | `api.swapncore.com` | Legacy Cloudflare-tunnel API hostname (production API is the Railway host). Not part of the Jaini web move; the founder decides if the API ever gets a shallweai.com name. |
-| backend/app/web READMEs, `NEW_SYSTEM_SETUP.md`, `.github/workflows/tests.yml` | `github.com/swapncore/...`, `swapncore/compliance_core`, `swapncore/JainiApp` | GitHub organisation/repo names. Only the web repo moved to `jayneelv68/jaini-web`. |
+| backend/app/web READMEs, `NEW_SYSTEM_SETUP.md`, `.github/workflows/tests.yml` | `github.com/swapncore/...`, `swapncore/compliance_core`, `swapncore/JainiApp` | GitHub organisation/repo names. Only the web repo moved to `shallweai/jaini-web`. |
 | backend `sync.sh` and `scripts/*` | none left except the above | Updated (user agents, sender URL). |
 | Outside the three repos, not touched: `/Users/swapn/JainYuka/ESTATE.md`, `README.md` (top level), `Jaini_Financial_Plan.md`/`.xlsx`, `Jaini_Marketing_Plan_March_2026.docx`, `jaini-growth-email/` | `jain.swapncore.com`, `jaini.swapncore.com`, `digest@jaini.swapncore.com`, `https://jain.swapncore.com/?unsub=preview` | Not part of the three repos. `jaini-growth-email` has a digest sender and an unsubscribe link; update it before it is used. The marketing plan and any printed or shared material (QR codes, social bios, store listings, business cards) should be re-checked: old links keep working through the redirect, QR codes that encode the old URL still resolve. |
